@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#05060f">
+<title>梦游者</title>
+<!--__CSS__-->
+</head>
+<body>
+<canvas id="motes"></canvas>
+
+<!-- 唤醒幕 -->
+<div class="veil" id="veil">
+  <div class="veil-inner">
+    <p class="veil-t1">梦游者</p>
+    <p class="veil-t2">点击此处，<b>唤醒它</b></p>
+  </div>
+</div>
+
+<div class="mask" id="mask"></div>
+
+<main>
+  <div class="head">
+    <span class="brand"><span class="dot"></span>梦游者</span>
+    <span class="head-tag">它读一点电影、诗、书与时代，然后做梦</span>
+    <button class="icon-btn" id="btn-settings" aria-label="设置">⋮</button>
+  </div>
+  <div class="dream-wrap" id="dream-wrap">
+    <div id="dream" class="dream"></div>
+    <div class="empty-hint" id="empty-hint">还没有梦。<br>点下方，让它为你梦一段。</div>
+  </div>
+  <div class="counts" id="counts">此间共梦 0 次 · 今日 0 次</div>
+</main>
+
+<footer class="controls">
+  <button class="btn-main" id="btn-feed">喂它</button>
+  <button class="btn-ghost" id="btn-dream">再梦</button>
+  <button class="btn-ghost" id="btn-autodream">一梦不醒</button>
+  <button class="btn-ghost" id="btn-read">读</button>
+  <button class="btn-ghost" id="btn-history">史</button>
+</footer>
+
+<!-- 喂它：你梦到了什么 -->
+<div class="sheet" id="sheet-dialog">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">梦游者</p>
+    <h2 class="sheet-title">你梦到了什么？</h2>
+    <p class="sheet-sub">写下来，它会学会，然后混进梦里；没梦到，就让它随便梦。</p>
+    <textarea id="dialog-input" placeholder="梦到的话，写在这里…" rows="3"></textarea>
+    <div class="sheet-actions">
+      <button class="btn-primary" id="btn-dream-with">带着它做梦</button>
+      <button class="btn-ghost" id="btn-dream-random">跳过 · 随机做梦</button>
+    </div>
+    <p class="sheet-note" id="dialog-note"></p>
+  </div>
+</div>
+
+<!-- 设置 -->
+<div class="sheet" id="sheet-settings">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">设置</p>
+    <h2 class="sheet-title">做梦人</h2>
+    <div class="list" id="dreamer-list"></div>
+    <button class="btn-ghost list-add" id="btn-add-dreamer">＋ 新建做梦人</button>
+
+    <div class="group">
+      <button class="row" id="btn-import">导入长文 <span class="row-desc">喂给当前做梦人</span></button>
+      <button class="row" id="btn-sound-row">声音 <span class="row-desc" id="sound-desc">开</span></button>
+      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.1</span></button>
+      <button class="row" id="btn-clear-log">清空梦史</button>
+      <button class="row danger" id="btn-clear-personal">清空个人语料</button>
+    </div>
+
+    <p class="about" id="about"></p>
+    <input type="file" id="file-import" accept=".txt,text/plain" hidden>
+  </div>
+</div>
+
+<!-- 新建做梦人 -->
+<div class="sheet" id="sheet-new">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">设置</p>
+    <h2 class="sheet-title">新的做梦人</h2>
+    <input id="new-name" type="text" placeholder="TA 的名字" maxlength="12">
+    <div class="sheet-actions">
+      <button class="btn-primary" id="btn-new-ok">建好</button>
+      <button class="btn-ghost" id="btn-new-cancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<!-- 历史 -->
+<div class="sheet" id="sheet-history">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">梦史</p>
+    <h2 class="sheet-title">梦与喂</h2>
+    <div class="tabs">
+      <button class="tab active" id="tab-dreams">梦</button>
+      <button class="tab" id="tab-inputs">喂</button>
+    </div>
+    <div class="history-list" id="history-list"></div>
+    <p class="sheet-note" id="history-empty">还没有记录</p>
+  </div>
+</div>
+
+<!-- 更新 -->
+<div class="sheet" id="sheet-update">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">更新</p>
+    <h2 class="sheet-title" id="update-title">发现新版本</h2>
+    <p class="sheet-sub" id="update-notes"></p>
+    <p class="sheet-note" id="update-tip">更新前会自动备份存档（仅保留最近 2 份）</p>
+    <div class="sheet-actions">
+      <button class="btn-ghost" id="btn-update-later">稍后</button>
+      <button class="btn-primary" id="btn-update-now">立即更新</button>
+    </div>
+  </div>
+</div>
+
+<!-- 确认 -->
+<div class="sheet" id="sheet-confirm">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <h2 class="sheet-title" id="confirm-title">确定吗？</h2>
+    <p class="sheet-sub" id="confirm-msg"></p>
+    <div class="sheet-actions">
+      <button class="btn-danger" id="btn-confirm-ok">确定</button>
+      <button class="btn-ghost" id="btn-confirm-cancel">取消</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+<!--__JS__-->
+</body>
+</html>

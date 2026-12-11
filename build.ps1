@@ -1,0 +1,44 @@
+﻿# 梦游者 单文件构建脚本
+# 用法：powershell -File build.ps1  （输出 梦游者.html 到项目根目录）
+$ErrorActionPreference = 'Stop'
+$root = $PSScriptRoot
+
+# 1) 语料
+$baseFiles = Get-ChildItem (Join-Path $root '语料\基础\*.txt') | Sort-Object Name | Where-Object {
+  $n = $_.BaseName
+  $n -notlike '*.cleaned' -and $n -notlike '*原始备份*' -and $n -notlike '*清洗报告*'
+}
+$baseText = ($baseFiles | ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) }) -join "`n"
+$baseJson = $baseText | ConvertTo-Json -Compress
+
+# 2) 源码
+$css = [IO.File]::ReadAllText((Join-Path $root 'src\css\style.css'), [Text.Encoding]::UTF8)
+$jsParts = @(
+  [IO.File]::ReadAllText((Join-Path $root 'src\js\corpus.js'), [Text.Encoding]::UTF8),
+  [IO.File]::ReadAllText((Join-Path $root 'src\js\engine.js'), [Text.Encoding]::UTF8),
+  [IO.File]::ReadAllText((Join-Path $root 'src\js\bridge.js'), [Text.Encoding]::UTF8),
+  [IO.File]::ReadAllText((Join-Path $root 'src\js\app.js'), [Text.Encoding]::UTF8)
+)
+$js = $jsParts -join "`n"
+$js = $js.Replace('"__BASE_CORPUS__"', $baseJson).Replace('"__PERSONAL_SEED__"', '""')
+
+# 3) 语法检查
+$tmpJs = Join-Path $env:TEMP ("mengyouzhe_" + [guid]::NewGuid().ToString('N') + ".js")
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+[IO.File]::WriteAllText($tmpJs, $js, $utf8)
+node --check $tmpJs
+if ($LASTEXITCODE -ne 0) { Remove-Item $tmpJs -Force; throw "JS 语法检查失败" }
+Remove-Item $tmpJs -Force
+
+# 4) 合成单文件
+$html = [IO.File]::ReadAllText((Join-Path $root 'src\index.html'), [Text.Encoding]::UTF8)
+$html = $html.Replace('<!--__CSS__-->', '<style>' + $css + '</style>').Replace('<!--__JS__-->', '<script>' + $js + '</script>')
+$out = Join-Path $root '梦游者.html'
+[IO.File]::WriteAllText($out, $html, $utf8)
+
+# 5) 报告
+$hash = (Get-FileHash $out -Algorithm SHA256).Hash
+Write-Host ("构建完成: " + $out)
+Write-Host ("大小: " + (Get-Item $out).Length + " 字节")
+Write-Host ("SHA256: " + $hash)
+Write-Host ("基础语料: " + $baseText.Length + " 字符")

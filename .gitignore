@@ -1,0 +1,23 @@
+# 签名密钥与配置（绝不提交）
+keystore/
+MengApk/app/signing.properties
+
+# Gradle 构建产物
+MengApk/.gradle/
+MengApk/app/build/
+
+# 测试与截图产物
+_chrome_shot/
+预览/
+_chromeprofile_*/
+_test*.html
+
+# 发布 APK 与本地归档
+梦游者.apk
+梦游者-v*.apk
+bu-*.apk
+历史版本/
+
+# 个人语料（用户隐私，不入库）
+语料/个人/
+我写的东西.txt

@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.bgwfsj.mengyouzhe'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'com.bgwfsj.mengyouzhe'
+        minSdk 24
+        targetSdk 34
+        versionCode 3
+        versionName '0.2.1'
+    }
+
+    signingConfigs {
+        release {
+            def props = new Properties()
+            def f = file('signing.properties')
+            if (f.exists()) {
+                f.withInputStream { props.load(it) }
+                storeFile file(props['storeFile'])
+                storePassword props['storePassword']
+                keyAlias props['keyAlias']
+                keyPassword props['keyPassword']
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.release
+        }
+    }
+}
+
+dependencies {
+    implementation 'androidx.core:core:1.9.0'
+}
