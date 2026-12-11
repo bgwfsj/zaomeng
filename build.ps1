@@ -3,13 +3,20 @@
 $ErrorActionPreference = 'Stop'
 $root = $PSScriptRoot
 
-# 1) 语料
+# 1) 语料（按门类分组：键 = 文件名，供 App 内"语料门类"开关使用）
 $baseFiles = Get-ChildItem (Join-Path $root '语料\基础\*.txt') | Sort-Object Name | Where-Object {
   $n = $_.BaseName
   $n -notlike '*.cleaned' -and $n -notlike '*原始备份*' -and $n -notlike '*清洗报告*'
 }
-$baseText = ($baseFiles | ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) }) -join "`n"
-$baseJson = $baseText | ConvertTo-Json -Compress
+$map = @{}
+$baseTexts = @()
+foreach ($f in $baseFiles) {
+  $txt = [IO.File]::ReadAllText($f.FullName, [Text.Encoding]::UTF8)
+  $map[$f.BaseName] = $txt
+  $baseTexts += $txt
+}
+$mapJson = $map | ConvertTo-Json -Compress
+$baseText = $baseTexts -join "`n"
 
 # 2) 源码
 $css = [IO.File]::ReadAllText((Join-Path $root 'src\css\style.css'), [Text.Encoding]::UTF8)
@@ -20,7 +27,7 @@ $jsParts = @(
   [IO.File]::ReadAllText((Join-Path $root 'src\js\app.js'), [Text.Encoding]::UTF8)
 )
 $js = $jsParts -join "`n"
-$js = $js.Replace('"__BASE_CORPUS__"', $baseJson).Replace('"__PERSONAL_SEED__"', '""')
+$js = $js.Replace('__BASE_CORPUS_MAP__', $mapJson).Replace('"__PERSONAL_SEED__"', '""')
 
 # 3) 语法检查
 $tmpJs = Join-Path $env:TEMP ("mengyouzhe_" + [guid]::NewGuid().ToString('N') + ".js")

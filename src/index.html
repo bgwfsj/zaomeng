@@ -57,43 +57,123 @@
   </div>
 </div>
 
-<!-- 设置 -->
-<div class="sheet" id="sheet-settings">
-  <div class="sheet-handle"></div>
-  <div class="sheet-body">
-    <p class="kicker">设置</p>
-    <h2 class="sheet-title">做梦人</h2>
-    <div class="list" id="dreamer-list"></div>
-    <button class="btn-ghost list-add" id="btn-add-dreamer">＋ 新建做梦人</button>
+<!-- 设置（独立页面） -->
+<section class="page" id="page-settings">
+  <div class="page-head">
+    <button class="icon-btn" id="btn-settings-back" aria-label="返回">←</button>
+    <div>
+      <p class="kicker">设置</p>
+      <h2 class="page-title">做梦人 · 梦境 · 声音</h2>
+    </div>
+  </div>
+  <div class="page-body">
+
     <div class="group">
-      <p class="group-title">梦境</p>
-      <div class="slider-row">
-        <div class="slider-head"><span class="slider-label">梦的长度</span><span class="slider-val" id="val-dream-length">130 字</span></div>
-        <input type="range" id="slider-dream-length" min="60" max="300" step="10">
-      </div>
-      <div class="slider-row">
-        <div class="slider-head"><span class="slider-label">接龙顺滑度</span><span class="slider-val" id="val-dream-chain">60%</span></div>
-        <input type="range" id="slider-dream-chain" min="0" max="100" step="5">
-      </div>
-      <div class="slider-row">
-        <div class="slider-head"><span class="slider-label">句子长短</span><span class="slider-val" id="val-dream-clauses">3 块</span></div>
-        <input type="range" id="slider-dream-clauses" min="1" max="4" step="1">
-      </div>
-      <div class="slider-row">
-        <div class="slider-head"><span class="slider-label">片段长短</span><span class="slider-val" id="val-dream-fragment">12 字</span></div>
-        <input type="range" id="slider-dream-fragment" min="6" max="20" step="1">
-      </div>
-      <div class="slider-row">
-        <div class="slider-head"><span class="slider-label">自己的话浓度</span><span class="slider-val" id="val-dream-personal">2 倍</span></div>
-        <input type="range" id="slider-dream-personal" min="1" max="5" step="1">
-      </div>
-      <button class="btn-ghost list-add" id="btn-dream-reset">恢复默认</button>
+      <p class="group-title">做梦人</p>
+      <div class="list" id="dreamer-list"></div>
+      <button class="btn-ghost list-add" id="btn-add-dreamer">＋ 新建做梦人</button>
     </div>
 
     <div class="group">
-      <button class="row" id="btn-import">导入长文 <span class="row-desc">喂给当前做梦人</span></button>
+      <p class="group-title">语料门类</p>
+      <div id="cat-list"></div>
+      <p class="sheet-note">基础语料对所有做梦人相同；关掉的门类不再入梦。</p>
+    </div>
+
+    <div class="group">
+      <p class="group-title">梦境 · 生成</p>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">梦的长度 <button type="button" class="info-btn" data-key="length" aria-label="梦的长度 说明">?</button></span><span class="slider-val" id="val-dream-length">130 字</span><button type="button" class="reset-btn" data-scope="dream" data-key="length">默认</button></div>
+        <input type="range" id="slider-dream-length" min="60" max="300" step="10">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">接龙顺滑度 <button type="button" class="info-btn" data-key="chain" aria-label="接龙顺滑度 说明">?</button></span><span class="slider-val" id="val-dream-chain">60%</span><button type="button" class="reset-btn" data-scope="dream" data-key="chain">默认</button></div>
+        <input type="range" id="slider-dream-chain" min="0" max="100" step="5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">顶针精度 <button type="button" class="info-btn" data-key="order" aria-label="顶针精度 说明">?</button></span><span class="slider-val" id="val-dream-order">1 字</span><button type="button" class="reset-btn" data-scope="dream" data-key="order">默认</button></div>
+        <input type="range" id="slider-dream-order" min="1" max="2" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">句子长短 <button type="button" class="info-btn" data-key="clauses" aria-label="句子长短 说明">?</button></span><span class="slider-val" id="val-dream-clauses">3 块</span><button type="button" class="reset-btn" data-scope="dream" data-key="clauses">默认</button></div>
+        <input type="range" id="slider-dream-clauses" min="1" max="4" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">每句最少字数 <button type="button" class="info-btn" data-key="minWords" aria-label="每句最少字数 说明">?</button></span><span class="slider-val" id="val-dream-minWords">5 字</span><button type="button" class="reset-btn" data-scope="dream" data-key="minWords">默认</button></div>
+        <input type="range" id="slider-dream-minWords" min="3" max="15" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">每句最多字数 <button type="button" class="info-btn" data-key="maxWords" aria-label="每句最多字数 说明">?</button></span><span class="slider-val" id="val-dream-maxWords">20 字</span><button type="button" class="reset-btn" data-scope="dream" data-key="maxWords">默认</button></div>
+        <input type="range" id="slider-dream-maxWords" min="8" max="40" step="2">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">片段长短 <button type="button" class="info-btn" data-key="fragment" aria-label="片段长短 说明">?</button></span><span class="slider-val" id="val-dream-fragment">12 字</span><button type="button" class="reset-btn" data-scope="dream" data-key="fragment">默认</button></div>
+        <input type="range" id="slider-dream-fragment" min="6" max="20" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">自己的话浓度 <button type="button" class="info-btn" data-key="personal" aria-label="自己的话浓度 说明">?</button></span><span class="slider-val" id="val-dream-personal">2 倍</span><button type="button" class="reset-btn" data-scope="dream" data-key="personal">默认</button></div>
+        <input type="range" id="slider-dream-personal" min="1" max="5" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">碎片复用 <button type="button" class="info-btn" data-key="reuse" aria-label="碎片复用 说明">?</button></span><span class="slider-val" id="val-dream-reuse">允许</span><button type="button" class="reset-btn" data-scope="dream" data-key="reuse">默认</button></div>
+        <input type="range" id="slider-dream-reuse" min="0" max="1" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">接不上时做法 <button type="button" class="info-btn" data-key="chainFail" aria-label="接不上时做法 说明">?</button></span><span class="slider-val" id="val-dream-chainFail">随机跳走</span><button type="button" class="reset-btn" data-scope="dream" data-key="chainFail">默认</button></div>
+        <input type="range" id="slider-dream-chainFail" min="0" max="1" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">喂话出现次数 <button type="button" class="info-btn" data-key="seedTimes" aria-label="喂话出现次数 说明">?</button></span><span class="slider-val" id="val-dream-seedTimes">1 次</span><button type="button" class="reset-btn" data-scope="dream" data-key="seedTimes">默认</button></div>
+        <input type="range" id="slider-dream-seedTimes" min="0" max="5" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">陌生度 <button type="button" class="info-btn" data-key="strangeness" aria-label="陌生度 说明">?</button></span><span class="slider-val" id="val-dream-strangeness">40%</span><button type="button" class="reset-btn" data-scope="dream" data-key="strangeness">默认</button></div>
+        <input type="range" id="slider-dream-strangeness" min="30" max="70" step="5">
+      </div>
+      
+    </div>
+
+    <div class="group">
+      <p class="group-title">梦境 · 呈现</p>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">浮现速度 <button type="button" class="info-btn" data-key="speed" aria-label="浮现速度 说明">?</button></span><span class="slider-val" id="val-dream-speed">700 ms</span><button type="button" class="reset-btn" data-scope="dream" data-key="speed">默认</button></div>
+        <input type="range" id="slider-dream-speed" min="300" max="1500" step="50">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">节奏抖动 <button type="button" class="info-btn" data-key="rhythm" aria-label="节奏抖动 说明">?</button></span><span class="slider-val" id="val-dream-rhythm">40%</span><button type="button" class="reset-btn" data-scope="dream" data-key="rhythm">默认</button></div>
+        <input type="range" id="slider-dream-rhythm" min="0" max="80" step="5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">逐字高亮 <button type="button" class="info-btn" data-key="highlight" aria-label="逐字高亮 说明">?</button></span><span class="slider-val" id="val-dream-highlight">2 字</span><button type="button" class="reset-btn" data-scope="dream" data-key="highlight">默认</button></div>
+        <input type="range" id="slider-dream-highlight" min="0" max="3" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">高亮行数 <button type="button" class="info-btn" data-key="hlLines" aria-label="高亮行数 说明">?</button></span><span class="slider-val" id="val-dream-hlLines">1 行</span><button type="button" class="reset-btn" data-scope="dream" data-key="hlLines">默认</button></div>
+        <input type="range" id="slider-dream-hlLines" min="0" max="5" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">段间留白 <button type="button" class="info-btn" data-key="stanza" aria-label="段间留白 说明">?</button></span><span class="slider-val" id="val-dream-stanza">无</span><button type="button" class="reset-btn" data-scope="dream" data-key="stanza">默认</button></div>
+        <input type="range" id="slider-dream-stanza" min="0" max="10" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">梦与梦的间隔 <button type="button" class="info-btn" data-key="autoGap" aria-label="梦与梦的间隔 说明">?</button></span><span class="slider-val" id="val-dream-autoGap">7 秒</span><button type="button" class="reset-btn" data-scope="dream" data-key="autoGap">默认</button></div>
+        <input type="range" id="slider-dream-autoGap" min="2" max="20" step="1">
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group-title">声音</p>
       <button class="row" id="btn-sound-row">声音 <span class="row-desc" id="sound-desc">开</span></button>
-      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.3</span></button>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">氛围音量 <button type="button" class="info-btn" data-key="ambient" aria-label="氛围音量 说明">?</button></span><span class="slider-val" id="val-ambient">50%</span><button type="button" class="reset-btn" data-scope="ambient" data-key="ambient">默认</button></div>
+        <input type="range" id="slider-ambient" min="0" max="100" step="5">
+      </div>
+    </div>
+
+    <div class="group">
+      <p class="group-title">数据</p>
+      <button class="row" id="btn-import">导入长文 <span class="row-desc">喂给当前做梦人</span></button>
+      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.4</span></button>
       <button class="row" id="btn-clear-log">清空梦史</button>
       <button class="row danger" id="btn-clear-personal">清空个人语料</button>
     </div>
@@ -101,8 +181,7 @@
     <p class="about" id="about"></p>
     <input type="file" id="file-import" accept=".txt,text/plain" hidden>
   </div>
-</div>
-
+</section>
 <!-- 新建做梦人 -->
 <div class="sheet" id="sheet-new">
   <div class="sheet-handle"></div>
@@ -129,6 +208,20 @@
     </div>
     <div class="history-list" id="history-list"></div>
     <p class="sheet-note" id="history-empty">还没有记录</p>
+  </div>
+</div>
+
+<!-- 参数说明 -->
+<div class="sheet" id="sheet-info">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">梦境参数</p>
+    <h2 class="sheet-title" id="info-title"></h2>
+    <p class="sheet-sub" id="info-desc"></p>
+    <div class="info-example" id="info-example"></div>
+    <div class="sheet-actions">
+      <button class="btn-primary" id="btn-info-close">知道了</button>
+    </div>
   </div>
 </div>
 

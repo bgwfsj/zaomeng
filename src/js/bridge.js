@@ -1,6 +1,6 @@
 // ===== 原生桥（WebView 壳）与备份/在线更新 =====
 // 打包后由 MainActivity 挂载 window.AppNative；网页预览时自动降级。
-const APP_VERSION = '0.2.3';
+const APP_VERSION = '0.2.4';
 
 const NativeBridge = {
   ok: typeof window.AppNative !== 'undefined' && !!window.AppNative,

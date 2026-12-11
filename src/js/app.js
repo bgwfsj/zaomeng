@@ -3,7 +3,13 @@
 
 // ---------- 状态 ----------
 const LS_KEY = 'mengyouzhe_v1';
-const DREAM_DEFAULTS = { length: 130, chain: 60, clauses: 3, fragment: 12, personal: 2 };
+const DREAM_DEFAULTS = {
+  length: 130, chain: 60, clauses: 3, fragment: 12, personal: 2,
+  order: 1, minWords: 5, maxWords: 20, reuse: 1,
+  chainFail: 0, seedTimes: 1, strangeness: 40,
+  speed: 700, highlight: 2, hlLines: 1, rhythm: 40, stanza: 0, autoGap: 7,
+  categories: { '电影台词': true, '歌词': true, '古典诗词': true, '教材与老师': true, '流行作家': true, '时代记忆': true, '书籍摘录': true }
+};
 const DREAM_LOG_CAP = 200;
 
 let state = loadState();
@@ -17,6 +23,7 @@ let speaking = false;
 let confirmAction = null;
 let historyTab = 'dreams';
 let toastTimer = null;
+let masterGain = null;
 
 // ---------- 基础工具 ----------
 function byId(id) { return document.getElementById(id); }
@@ -47,8 +54,13 @@ function defaultState() {
   return {
     dreamers: [{ id: 'u_me', name: '我', personal: PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] }],
     currentId: 'u_me',
-    settings: { sound: true, dream: Object.assign({}, DREAM_DEFAULTS) }
+    settings: { sound: true, ambient: 50, dream: freshDreamDefaults() }
   };
+}
+function freshDreamDefaults() {
+  const d = Object.assign({}, DREAM_DEFAULTS);
+  d.categories = Object.assign({}, DREAM_DEFAULTS.categories);
+  return d;
 }
 function loadState() {
   try {
@@ -57,7 +69,11 @@ function loadState() {
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.dreamers) || s.dreamers.length === 0) return defaultState();
     if (!s.settings) s.settings = { sound: true };
-    s.settings.dream = Object.assign({}, DREAM_DEFAULTS, s.settings.dream || {});
+    if (typeof s.settings.ambient !== 'number') s.settings.ambient = 50;
+    const savedDream = s.settings.dream || {};
+    const dream = Object.assign({}, DREAM_DEFAULTS, savedDream);
+    dream.categories = Object.assign({}, DREAM_DEFAULTS.categories, savedDream.categories || {});
+    s.settings.dream = dream;
     return s;
   } catch (e) { return defaultState(); }
 }
@@ -66,7 +82,15 @@ function cur() {
   return state.dreamers.find(function (d) { return d.id === state.currentId; }) || state.dreamers[0];
 }
 function dreamParams() { return state.settings.dream; }
-function buildEngine() { return buildChain(BASE_CORPUS_TEXT, cur().personal, dreamParams()); }
+function enabledBaseText() {
+  const cats = dreamParams().categories || DREAM_DEFAULTS.categories;
+  const parts = [];
+  Object.keys(BASE_CORPUS_MAP).forEach(function (k) {
+    if (cats[k]) parts.push(BASE_CORPUS_MAP[k]);
+  });
+  return parts.join('\n');
+}
+function buildEngine() { return buildChain(enabledBaseText(), cur().personal, dreamParams()); }
 
 // ---------- 做梦 ----------
 function dreamLength() {
@@ -78,14 +102,14 @@ function splitDream(s) {
   return String(s).split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
 }
 
-function highlightLine(line) {
+function highlightLine(line, n) {
+  if (!n) return line;
   const chars = [];
   for (let i = 0; i < line.length; i++) if (!/[,.;?!]/.test(line[i])) chars.push(i);
   if (chars.length < 4) return line;
-  const n = 1 + Math.floor(Math.random() * 3); // 1–3 个字
+  const count = Math.min(n, chars.length - 2);
   const picks = new Set();
-  const limit = Math.min(n, chars.length - 2);
-  while (picks.size < limit) {
+  while (picks.size < count) {
     picks.add(chars[1 + Math.floor(Math.random() * (chars.length - 2))]);
   }
   let out = '';
@@ -123,18 +147,31 @@ function presentDream(text) {
   lastDream = text;
   stopSpeak();
   const lines = splitDream(text);
-  const hlAt = lines.length > 1 ? Math.floor(Math.random() * lines.length) : 0;
+  const dp = dreamParams();
+  const speed = dp.speed || 700;
+  const rhythm = (typeof dp.rhythm === 'number') ? dp.rhythm : 40;
+  const stanza = (typeof dp.stanza === 'number') ? dp.stanza : 0;
+  const hlN = (typeof dp.highlight === 'number') ? dp.highlight : 2;
+  const gap = (dp.autoGap || 7) * 1000;
+  const hlCount = Math.min((typeof dp.hlLines === 'number') ? dp.hlLines : 1, lines.length);
+  const hlSet = new Set();
+  while (hlSet.size < hlCount) hlSet.add(Math.floor(Math.random() * lines.length));
   let i = 0;
   function next() {
     if (i >= lines.length) { finish(); return; }
+    if (stanza > 0 && i > 0 && i % stanza === 0) {
+      const g = document.createElement('p');
+      g.className = 'gap';
+      box.appendChild(g);
+    }
     const p = document.createElement('p');
-    p.innerHTML = i === hlAt ? highlightLine(lines[i]) : lines[i];
+    p.innerHTML = hlSet.has(i) ? highlightLine(lines[i], hlN) : lines[i];
     box.appendChild(p);
     requestAnimationFrame(function () { p.classList.add('show'); });
     const wrap = byId('dream-wrap');
     if (wrap) wrap.scrollTop = wrap.scrollHeight;
     i++;
-    typeTimers.push(setTimeout(next, 420 + Math.random() * 500));
+    typeTimers.push(setTimeout(next, speed * (1 + (Math.random() * 2 - 1) * rhythm / 100)));
   }
   function finish() {
     typing = false;
@@ -143,7 +180,7 @@ function presentDream(text) {
       autoTimer = setTimeout(function () {
         if (document.hidden) return;
         startDream();
-      }, 5000 + Math.random() * 5000);
+      }, gap * (0.7 + Math.random() * 0.6));
     }
   }
   next();
@@ -326,9 +363,15 @@ byId('btn-settings').addEventListener('click', function () {
   renderDreamers();
   renderAbout();
   renderDreamSliders();
+  renderCategoryToggles();
+  renderAmbient();
   byId('sound-desc').textContent = state.settings.sound ? '开' : '关';
-  openSheet('sheet-settings');
-});byId('btn-sound-row').addEventListener('click', toggleSound);
+  byId('page-settings').classList.add('open');
+});
+byId('btn-settings-back').addEventListener('click', function () {
+  byId('page-settings').classList.remove('open');
+});
+byId('btn-sound-row').addEventListener('click', toggleSound);
 
 // ---------- 在线更新（原生 App 打包后可用）----------
 byId('btn-check-update').addEventListener('click', function () { checkForUpdate(true); });
@@ -359,7 +402,10 @@ function renderDreamers() {
 }
 function renderAbout() {
   const n = (cur().personal || '').replace(/\s/g, '').length;
-  byId('about').innerHTML = '梦游者 · v' + APP_VERSION + (NativeBridge.ok ? '' : ' 网页预览版') + '<br>基础语料 · 电影 / 诗 / 书 / 歌 / 时代<br>做梦人 · ' + esc(cur().name) + ' · 个人语料 ' + n + ' 字';
+  const cats = dreamParams().categories || DREAM_DEFAULTS.categories;
+  const onCount = Object.keys(BASE_CORPUS_MAP).filter(function (k) { return cats[k]; }).length;
+  const total = Object.keys(BASE_CORPUS_MAP).length;
+  byId('about').innerHTML = '梦游者 · v' + APP_VERSION + (NativeBridge.ok ? '' : ' 网页预览版') + '<br>基础语料 · ' + onCount + '/' + total + ' 门类在梦<br>做梦人 · ' + esc(cur().name) + ' · 个人语料 ' + n + ' 字';
 }
 
 
@@ -367,19 +413,82 @@ function renderAbout() {
 function dreamFmt(key, v) {
   if (key === 'length') return v + ' 字';
   if (key === 'chain') return v + '%';
+  if (key === 'order') return v === 2 ? '2 字' : '1 字';
   if (key === 'clauses') return v + ' 块';
+  if (key === 'minWords') return v + ' 字';
+  if (key === 'maxWords') return v + ' 字';
   if (key === 'fragment') return v + ' 字';
   if (key === 'personal') return v + ' 倍';
+  if (key === 'reuse') return v ? '允许' : '不重复';
+  if (key === 'chainFail') return v ? '另起一句' : '随机跳走';
+  if (key === 'seedTimes') return v + ' 次';
+  if (key === 'strangeness') return v + '%';
+  if (key === 'speed') return v + ' ms';
+  if (key === 'rhythm') return v + '%';
+  if (key === 'highlight') return v ? v + ' 字' : '不亮';
+  if (key === 'hlLines') return v ? v + ' 行' : '无';
+  if (key === 'stanza') return v ? '每 ' + v + ' 行' : '无';
+  if (key === 'autoGap') return v + ' 秒';
   return String(v);
+}
+function renderCategoryToggles() {
+  const list = byId('cat-list');
+  if (!list) return;
+  const cats = dreamParams().categories || DREAM_DEFAULTS.categories;
+  list.innerHTML = '';
+  Object.keys(BASE_CORPUS_MAP).forEach(function (k) {
+    const on = !!cats[k];
+    const wrap = document.createElement('div');
+    wrap.className = 'row cat-row' + (on ? ' on' : '');
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'cat-main';
+    main.innerHTML = esc(k) + '<span class="row-desc">' + (on ? '开' : '关') + '</span>';
+    main.addEventListener('click', function () {
+      cats[k] = !cats[k];
+      chain = buildEngine();
+      saveState();
+      renderCategoryToggles();
+    });
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'reset-btn';
+    reset.textContent = '默认';
+    reset.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (cats[k]) return;
+      cats[k] = true;
+      chain = buildEngine();
+      saveState();
+      renderCategoryToggles();
+      toast(k + ' 已恢复默认');
+    });
+    wrap.appendChild(main);
+    wrap.appendChild(reset);
+    list.appendChild(wrap);
+  });
 }
 function renderDreamSliders() {
   const d = dreamParams();
   const rows = [
     ['slider-dream-length', 'val-dream-length', d.length],
     ['slider-dream-chain', 'val-dream-chain', d.chain],
+    ['slider-dream-order', 'val-dream-order', d.order],
     ['slider-dream-clauses', 'val-dream-clauses', d.clauses],
+    ['slider-dream-minWords', 'val-dream-minWords', d.minWords],
+    ['slider-dream-maxWords', 'val-dream-maxWords', d.maxWords],
     ['slider-dream-fragment', 'val-dream-fragment', d.fragment],
-    ['slider-dream-personal', 'val-dream-personal', d.personal]
+    ['slider-dream-personal', 'val-dream-personal', d.personal],
+    ['slider-dream-reuse', 'val-dream-reuse', d.reuse],
+    ['slider-dream-chainFail', 'val-dream-chainFail', d.chainFail],
+    ['slider-dream-seedTimes', 'val-dream-seedTimes', d.seedTimes],
+    ['slider-dream-strangeness', 'val-dream-strangeness', d.strangeness],
+    ['slider-dream-speed', 'val-dream-speed', d.speed],
+    ['slider-dream-rhythm', 'val-dream-rhythm', d.rhythm],
+    ['slider-dream-highlight', 'val-dream-highlight', d.highlight],
+    ['slider-dream-hlLines', 'val-dream-hlLines', d.hlLines],
+    ['slider-dream-stanza', 'val-dream-stanza', d.stanza],
+    ['slider-dream-autoGap', 'val-dream-autoGap', d.autoGap]
   ];
   rows.forEach(function (r) {
     const s = byId(r[0]), v = byId(r[1]);
@@ -387,13 +496,66 @@ function renderDreamSliders() {
     if (v) v.textContent = dreamFmt(r[0].replace('slider-dream-', ''), r[2]);
   });
 }
+function renderAmbient() {
+  const v = (typeof state.settings.ambient === 'number') ? state.settings.ambient : 50;
+  const s = byId('slider-ambient'), val = byId('val-ambient');
+  if (s) s.value = v;
+  if (val) val.textContent = v + '%';
+}
+function bindAmbient() {
+  const s = byId('slider-ambient');
+  if (!s) return;
+  s.addEventListener('input', function () {
+    const v = parseInt(s.value, 10);
+    state.settings.ambient = v;
+    const val = byId('val-ambient');
+    if (val) val.textContent = v + '%';
+    applyAmbient();
+    saveState();
+  });
+}
+function bindResetButtons() {
+  document.querySelectorAll('.reset-btn').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      const scope = b.getAttribute('data-scope');
+      const key = b.getAttribute('data-key');
+      if (scope === 'ambient') {
+        state.settings.ambient = 50;
+        renderAmbient();
+        applyAmbient();
+        saveState();
+        toast('氛围音量已恢复默认');
+      } else if (key && key in DREAM_DEFAULTS) {
+        state.settings.dream[key] = DREAM_DEFAULTS[key];
+        chain = buildEngine();
+        renderDreamSliders();
+        saveState();
+        toast('已恢复默认');
+      }
+    });
+  });
+}
 function bindDreamSliders() {
   const keys = {
     'slider-dream-length': 'length',
     'slider-dream-chain': 'chain',
+    'slider-dream-order': 'order',
     'slider-dream-clauses': 'clauses',
+    'slider-dream-minWords': 'minWords',
+    'slider-dream-maxWords': 'maxWords',
     'slider-dream-fragment': 'fragment',
-    'slider-dream-personal': 'personal'
+    'slider-dream-personal': 'personal',
+    'slider-dream-reuse': 'reuse',
+    'slider-dream-chainFail': 'chainFail',
+    'slider-dream-seedTimes': 'seedTimes',
+    'slider-dream-strangeness': 'strangeness',
+    'slider-dream-speed': 'speed',
+    'slider-dream-rhythm': 'rhythm',
+    'slider-dream-highlight': 'highlight',
+    'slider-dream-hlLines': 'hlLines',
+    'slider-dream-stanza': 'stanza',
+    'slider-dream-autoGap': 'autoGap'
   };
   Object.keys(keys).forEach(function (id) {
     const el = byId(id);
@@ -408,15 +570,123 @@ function bindDreamSliders() {
       saveState();
     });
   });
-  const reset = byId('btn-dream-reset');
-  if (reset) reset.addEventListener('click', function () {
-    state.settings.dream = Object.assign({}, DREAM_DEFAULTS);
-    chain = buildEngine();
-    renderDreamSliders();
-    saveState();
-    toast('梦境参数已恢复默认');
+
+}
+// ---------- 参数说明（问号） ----------
+const DREAM_INFO = {
+  length: {
+    title: '梦的长度',
+    desc: '一次做梦一共多少字。字越多，梦越长，占的屏越多。',
+    example: '130 字 ≈ 半屏到一屏；300 字会是一整片很沉的长梦。'
+  },
+  chain: {
+    title: '接龙顺滑度',
+    desc: '下一块接住上一块结尾的概率。越高越顺、越像原文；越低越跳、越陌生。',
+    example: '60% 大约一半句子会首尾相连，像真的在往下说。'
+  },
+  order: {
+    title: '顶针精度',
+    desc: '用几个字来接龙：只看尾字，还是看末尾两个字。接的字越多越连贯，但也更容易接不上、掉进随机。',
+    example: '1 字：海 → 海边…　2 字：海边 → 边城…'
+  },
+  clauses: {
+    title: '句子长短',
+    desc: '一句话由几个碎片拼成。块数越多，一句话越长、越绵。',
+    example: '3 块 ≈ 一句话大约 20 字上下。'
+  },
+  minWords: {
+    title: '每句最少字数',
+    desc: '每一句话至少要有几个字。太小会碎成渣，太大又拖沓。',
+    example: '5 字 → 月光落进窗　15 字 → 一句话拖得很长。'
+  },
+  fragment: {
+    title: '片段长短',
+    desc: '语料切成碎片时，一块最长多少字。越短越碎、越不像原话；越长越接近原文。',
+    example: '12 字 ≈ 半句原话；20 字就快整句复读了。'
+  },
+  personal: {
+    title: '自己的话浓度',
+    desc: '你自己喂的话，进语料池时重复多少遍。越高，梦里越常出现你的话。',
+    example: '2 倍 = 你的话重复两遍混进去，出现机会翻倍。'
+  },
+  reuse: {
+    title: '碎片复用',
+    desc: '同一场梦里，同一个碎片能不能出现第二次。允许=偶尔会反复飘过；不重复=尽量不重样。',
+    example: '允许 → 月光落进窗 可能再次浮现。'
+  },
+  speed: {
+    title: '浮现速度',
+    desc: '每行浮现的间隔。快=急促的梦呓；慢=沉下去，像真的入睡。',
+    example: '700 ms ≈ 每行约半秒到一秒。'
+  },
+  highlight: {
+    title: '逐字高亮',
+    desc: '每次梦里随机挑一行，亮起几个字（金色微光）。0 = 整场都不亮。',
+    example: '2 → 那一行里 2 个字会微微发亮。'
+  },
+  autoGap: {
+    title: '梦与梦的间隔',
+    desc: '「一梦不醒」时，两场梦之间的停顿，给你喘息。',
+    example: '7 秒 ≈ 实际停约 5 到 9 秒。'
+  },
+  maxWords: {
+    title: '每句最多字数',
+    desc: '一句话最多几个字（软上限，单个碎片本身超长时会超一点）。防止句子拖得太长。',
+    example: '20 字 ≈ 短偈到中句；40 字 ≈ 一句顶好几行。'
+  },
+  chainFail: {
+    title: '接不上时做法',
+    desc: '顶针找不到能接的碎片时：随机跳走=句子继续往前飘；另起一句=这句话在这里结束，下一句重新开头。',
+    example: '另起一句 → 梦更像碎片，句子更独立。'
+  },
+  seedTimes: {
+    title: '喂话出现次数',
+    desc: '「带着它做梦」时，你的话作为开头出现在前几句话里。',
+    example: '2 → 前两句都以你的话开头。'
+  },
+  strangeness: {
+    title: '陌生度',
+    desc: '过滤「重复啰嗦」碎片的强度。越高梦越干净精炼；越低越保留原生态的口癖与重复，更碎更陌生。',
+    example: '40% ≈ 现在的默认；60% 基本滤掉重复字串。'
+  },
+  hlLines: {
+    title: '高亮行数',
+    desc: '每场梦里亮起几行金色微光（每行亮的字数由「逐字高亮」控制）。0 = 整场不亮。',
+    example: '2 → 随机两行会发亮。'
+  },
+  rhythm: {
+    title: '节奏抖动',
+    desc: '浮现间隔的随机程度。0% = 匀速浮现，像钟摆；越高越忽快忽慢，像呼吸。',
+    example: '40% ≈ 现在的默认。'
+  },
+  stanza: {
+    title: '段间留白',
+    desc: '每几行插一个空行，像诗的段落，中间停半拍。0 = 不留白。',
+    example: '每 4 行一留白 → 梦更有节奏。'
+  },
+  ambient: {
+    title: '氛围音量',
+    desc: '雨、风、低音垫、风铃的总音量。0 = 静音氛围（梦照常）。',
+    example: '50% ≈ 现在的默认。'
+  }
+};
+function openInfo(key) {
+  const info = DREAM_INFO[key];
+  if (!info) return;
+  byId('info-title').textContent = info.title;
+  byId('info-desc').textContent = info.desc;
+  byId('info-example').textContent = info.example;
+  openSheet('sheet-info');
+}
+function bindInfoButtons() {
+  document.querySelectorAll('.info-btn').forEach(function (b) {
+    b.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openInfo(b.getAttribute('data-key'));
+    });
   });
 }
+byId('btn-info-close').addEventListener('click', closeSheets);
 byId('btn-add-dreamer').addEventListener('click', function () {
   byId('new-name').value = '';
   openSheet('sheet-new');
@@ -534,6 +804,11 @@ function updateCounts() {
 
 // ---------- 声音：合成雨、风、风铃 ----------
 let actx = null;
+function applyAmbient() {
+  if (!masterGain) return;
+  const amb = (typeof state.settings.ambient === 'number') ? state.settings.ambient : 50;
+  masterGain.gain.value = 0.4 * (amb / 50);
+}
 function ensureSound() {
   if (!state.settings.sound) return;
   if (actx) { if (actx.state === 'suspended') actx.resume(); return; }
@@ -541,7 +816,9 @@ function ensureSound() {
   catch (e) { return; }
   const ctx = actx;
   const master = ctx.createGain();
-  master.gain.value = 0.4;
+  masterGain = master;
+  const amb = (typeof state.settings.ambient === 'number') ? state.settings.ambient : 50;
+  master.gain.value = 0.4 * (amb / 50);
   master.connect(ctx.destination);
 
   // 雨：白噪声 → 低通，轻微起伏
@@ -672,6 +949,9 @@ renderDreamers();
 updateAutoBtn();
 updateReadBtn();
 bindDreamSliders();
+bindResetButtons();
+bindAmbient();
+bindInfoButtons();
 const updDesc = byId('update-desc');
 if (updDesc) updDesc.textContent = 'v' + APP_VERSION;
 
@@ -681,6 +961,8 @@ window.mzToast = toast;
 window.mzOpenSheet = openSheet;
 window.mzCloseSheets = closeSheets;
 window.mzOnBack = function () {
+  const pg = byId('page-settings');
+  if (pg && pg.classList.contains('open')) { pg.classList.remove('open'); return; }
   if (document.querySelector('.sheet.open')) closeSheets();
 };
 const veil = byId('veil');

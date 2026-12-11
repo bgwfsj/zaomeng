@@ -12,6 +12,10 @@ if (-not (Test-Path $chrome)) { $chrome = 'C:\Program Files\Google\Chrome\Applic
 if (-not (Test-Path $chrome)) { throw 'chrome not found' }
 
 Write-Host '== 2) 无头回归 =='
+# 每次用全新 profile，避免上一次运行留下的 localStorage 污染测试
+$profileDir = Join-Path $env:TEMP 'meng-verify-profile'
+if (Test-Path -LiteralPath $profileDir) { Remove-Item -LiteralPath $profileDir -Recurse -Force }
+
 $html = [IO.File]::ReadAllText((Join-Path $root '梦游者.html'), [Text.Encoding]::UTF8)
 $inject = [IO.File]::ReadAllText((Join-Path $root '_tools\verify-inject.js'), [Text.Encoding]::UTF8)
 $testHtml = $html.Replace('</body>', $inject + '</body>')
@@ -42,4 +46,32 @@ foreach ($p in $ps) {
   if ($text.Length -lt 5) { throw 'line shorter than 5 chars' }
   if ($text -match '[，。！？；：、,.!?;:()]') { throw 'punctuation found' }
 }
+$i1 = [regex]::Match($dom, '<div id="snap-info">(.*?)</div>').Groups[1].Value
+$i2 = [regex]::Match($dom, '<div id="snap-info2">(.*?)</div>').Groups[1].Value
+$i3 = [regex]::Match($dom, '<div id="snap-info3">(.*?)</div>').Groups[1].Value
+$i4 = [regex]::Match($dom, '<div id="snap-info4">(.*?)</div>').Groups[1].Value
+Write-Host ("  info  : " + $i1)
+Write-Host ("  info2 : " + $i2)
+Write-Host ("  info3 : " + $i3)
+Write-Host ("  info4 : " + $i4)
+if ($i1 -notmatch 'sliders=19') { throw 'slider count != 19' }
+if ($i1 -notmatch 'infobtns=19') { throw 'info button count != 19' }
+if ($i1 -notmatch 'resets=26') { throw 'reset button count != 26' }
+if ($i1 -notmatch 'cats=7') { throw 'category count != 7' }
+if ($i1 -notmatch 'catson=7') { throw 'category default not all on' }
+if ($i1 -notmatch 'order=1') { throw 'order slider value wrong' }
+if ($i1 -notmatch 'speed=700') { throw 'speed slider value wrong' }
+if ($i1 -notmatch 'maxWords=20') { throw 'maxWords default wrong' }
+if ($i1 -notmatch 'strangeness=40') { throw 'strangeness default wrong' }
+if ($i1 -notmatch 'stanza=0') { throw 'stanza default wrong' }
+if ($i1 -notmatch 'ambient=50') { throw 'ambient default wrong' }
+if ($i2 -notmatch 'open=True') { throw 'info sheet did not open' }
+if ($i2 -notmatch 'title=') { throw 'info title missing' }
+if ($i2 -notmatch 'desc=[1-9]') { throw 'info desc empty' }
+if ($i2 -notmatch 'ex=[1-9]') { throw 'info example empty' }
+if ($i3 -notmatch 'closed=True') { throw 'info sheet did not close' }
+if ($i4 -notmatch 'catson=6') { throw 'category toggle did not switch' }
+$i5 = [regex]::Match($dom, '<div id="snap-info5">(.*?)</div>').Groups[1].Value
+Write-Host ("  info5 : " + $i5)
+if ($i5 -notmatch 'length=130') { throw 'reset-to-default failed' }
 Write-Host 'ALL CHECKS PASSED'

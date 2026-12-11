@@ -10,8 +10,9 @@ function cleanText(s) {
 
 // 拆出短分句：去掉章节标题/书名号/破折号/省略号，按标点断开；
 // 超长的句子按"常用词边界"再切，避免整段复读。
-function extractClauses(text, maxLen) {
+function extractClauses(text, maxLen, strange) {
   const M = maxLen || 12;
+  const STR = (typeof strange === 'number') ? strange : 0.4;
   const t = String(text)
     .replace(/【[^】]*】/g, '')
     .replace(/[《》]/g, '')
@@ -47,7 +48,7 @@ function extractClauses(text, maxLen) {
     if (/^[0-9]{1,3}/.test(seg) && seg.length <= 4) return false;  // 数字开头短碎片
     if (seg.length < 4) return true;
     const set = new Set(seg);
-    if (set.size / seg.length < 0.4) return false;                 // 低信息量循环字串
+    if (set.size / seg.length < STR) return false;                 // 低信息量循环字串
     if (/^着/.test(seg) && seg.length <= 4) return false;
     if (/[a-zA-Z]/.test(seg) && seg.length > 6) return false;      // 断掉的英文碎片
     return true;
@@ -58,12 +59,13 @@ function buildChain(baseText, personalText, params) {
   const p = params || {};
   const w = p.personal || 2;
   const M = p.fragment || 12;
+  const STR = ((typeof p.strangeness === 'number') ? p.strangeness : 40) / 100;
   const t = cleanText(baseText) + cleanText(personalText || '').repeat(w);
-  return { text: t, clauses: extractClauses(t, M) };
+  return { text: t, clauses: extractClauses(t, M, STR) };
 }
 
-// 挑一个没用过的分句（都用过了才允许复用）
-function randomClause(clauses, used) {
+// 挑一个没用过的分句（都用完了才允许复用）
+function randomClause(clauses, used, allowReuse) {
   const fresh = [];
   for (let i = 0; i < clauses.length; i++) {
     if (!used.has(clauses[i])) fresh.push(clauses[i]);
@@ -72,25 +74,32 @@ function randomClause(clauses, used) {
   return clauses[Math.floor(Math.random() * clauses.length)];
 }
 
-// 找"首字=上一句尾字"的分句，接得顺；优先没用过的，避免循环
-function chainClause(clauses, lastChar, used) {
+// 找"开头=上一块结尾"的分句，接得顺；优先没用过的，避免循环
+// order: 顶针接几个字（1=只对尾字，2=对末尾两个字）
+function chainClause(clauses, lastChars, used, allowReuse, order) {
   const cands = [];
   const fallback = [];
   for (let i = 0; i < clauses.length; i++) {
     const c = clauses[i];
-    if (c[0] !== lastChar) continue;
+    if (c.slice(0, order) !== lastChars) continue;
     if (!used.has(c)) cands.push(c);
-    else fallback.push(c);
+    else if (allowReuse) fallback.push(c);
   }
-  const pool = cands.length > 0 ? cands : fallback;
-  if (pool.length === 0) return null;
-  return pool[Math.floor(Math.random() * pool.length)];
+  if (cands.length > 0) return cands[Math.floor(Math.random() * cands.length)];
+  if (allowReuse && fallback.length > 0) return fallback[Math.floor(Math.random() * fallback.length)];
+  return null;
 }
 
 function dreamOnce(chain, len, seedText, params) {
   const p = params || {};
   const chainProb = (typeof p.chain === 'number') ? p.chain / 100 : 0.6;
   const clauseCap = p.clauses || 3;
+  const order = p.order || 1;                              // 顶针精度：接几个字
+  const minWords = (typeof p.minWords === 'number') ? p.minWords : 5; // 每句最少字数
+  const maxWords = Math.max((typeof p.maxWords === 'number') ? p.maxWords : 20, minWords); // 每句最多字数（软上限）
+  const allowReuse = p.reuse !== 0;                        // 0=尽量不重复，1=允许复用
+  const failBreak = p.chainFail === 1;                     // 1=接不上就另起一句
+  const seedTimes = (typeof p.seedTimes === 'number') ? p.seedTimes : 1; // 喂的话作为开头出现几次
   const clauses = chain.clauses;
   if (!clauses || clauses.length === 0) return '它还在等一点语料';
   const seed = cleanText(seedText || '');
@@ -99,26 +108,31 @@ function dreamOnce(chain, len, seedText, params) {
   const lines = [];
   let total = 0;
   let guard = 0;
-  let seedUsed = false;
+  let seedLeft = seedClauses.length > 0 ? seedTimes : 0;
   while (total < len && guard++ < 300) {
-    // 一句 = 1–3 个分句，顶针衔接，去掉重复的字
+    // 一句 = 若干分句，顶针衔接，去掉重复的字
     let sentence = '';
-    let lastChar = null;
+    let lastTail = null;                                  // 上一块的末尾 order 个字
     const maxClauses = 1 + Math.floor(Math.random() * clauseCap);
     let k = 0;
-    while (k < maxClauses || sentence.length < 5) {
+    let usedSeed = false;
+    while (k < maxClauses || sentence.length < minWords) {
       let next = null;
-      if (!seedUsed && seedClauses.length > 0) { next = seedClauses[0]; seedUsed = true; }
-      else if (lastChar && Math.random() < chainProb) next = chainClause(clauses, lastChar, used);
-      if (!next) next = randomClause(clauses, used);
+      const wantChain = lastTail && Math.random() < chainProb;
+      if (!usedSeed && seedLeft > 0) { next = seedClauses[Math.floor(Math.random() * seedClauses.length)]; usedSeed = true; }
+      else if (wantChain) next = chainClause(clauses, lastTail, used, allowReuse, order);
+      if (!next && failBreak && wantChain && sentence.length >= minWords) break; // 接不上，另起一句
+      if (!next) next = randomClause(clauses, used, allowReuse);
+      const addLen = (lastTail && next.length > order && next.slice(0, order) === lastTail) ? next.length - order : next.length;
+      if (sentence.length > 0 && sentence.length + addLen > maxWords && sentence.length >= minWords) break; // 达到最多字数就收尾
       used.add(next);
-      if (lastChar && next[0] === lastChar) sentence += next.slice(1);
+      if (lastTail && next.length > order && next.slice(0, order) === lastTail) sentence += next.slice(order);
       else sentence += next;
-      lastChar = next.slice(-1);
+      lastTail = next.slice(-order);
       k++;
-      if (sentence.length >= 6) break;
     }
-    if (sentence.length < 5) continue;
+    if (usedSeed) seedLeft--;
+    if (sentence.length < minWords) continue;
     lines.push(sentence);
     total += sentence.length;
   }
