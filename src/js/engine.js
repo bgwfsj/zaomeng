@@ -10,7 +10,8 @@ function cleanText(s) {
 
 // 拆出短分句：去掉章节标题/书名号/破折号/省略号，按标点断开；
 // 超长的句子按"常用词边界"再切，避免整段复读。
-function extractClauses(text) {
+function extractClauses(text, maxLen) {
+  const M = maxLen || 12;
   const t = String(text)
     .replace(/【[^】]*】/g, '')
     .replace(/[《》]/g, '')
@@ -25,14 +26,15 @@ function extractClauses(text) {
     if (!p) continue;
     let i = 0;
     while (i < p.length) {
-      let j = Math.min(i + 12, p.length);
-      if (p.length - i > 12) {
+      let j = Math.min(i + M, p.length);
+      if (p.length - i > M) {
         let cut = -1;
-        for (let k = i + 6; k <= i + 12 && k < p.length; k++) {
+        const from = Math.min(i + 6, i + M - 1);
+        for (let k = from; k < i + M && k < p.length; k++) {
           if (BREAK.test(p[k])) { cut = k + 1; break; }
         }
         if (cut > i) j = cut;
-        else j = Math.min(i + 10, p.length);
+        else j = Math.min(i + M, p.length);
       }
       const seg = p.slice(i, j);
       if (seg.length >= 2) out.push(seg);
@@ -52,10 +54,12 @@ function extractClauses(text) {
   });
 }
 
-function buildChain(baseText, personalText, personalWeight) {
-  const w = personalWeight || 2;
+function buildChain(baseText, personalText, params) {
+  const p = params || {};
+  const w = p.personal || 2;
+  const M = p.fragment || 12;
   const t = cleanText(baseText) + cleanText(personalText || '').repeat(w);
-  return { text: t, clauses: extractClauses(t) };
+  return { text: t, clauses: extractClauses(t, M) };
 }
 
 // 挑一个没用过的分句（都用过了才允许复用）
@@ -83,7 +87,10 @@ function chainClause(clauses, lastChar, used) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function dreamOnce(chain, len, seedText) {
+function dreamOnce(chain, len, seedText, params) {
+  const p = params || {};
+  const chainProb = (typeof p.chain === 'number') ? p.chain / 100 : 0.6;
+  const clauseCap = p.clauses || 3;
   const clauses = chain.clauses;
   if (!clauses || clauses.length === 0) return '它还在等一点语料';
   const seed = cleanText(seedText || '');
@@ -97,12 +104,12 @@ function dreamOnce(chain, len, seedText) {
     // 一句 = 1–3 个分句，顶针衔接，去掉重复的字
     let sentence = '';
     let lastChar = null;
-    const maxClauses = 1 + Math.floor(Math.random() * 3);
+    const maxClauses = 1 + Math.floor(Math.random() * clauseCap);
     let k = 0;
     while (k < maxClauses || sentence.length < 5) {
       let next = null;
       if (!seedUsed && seedClauses.length > 0) { next = seedClauses[0]; seedUsed = true; }
-      else if (lastChar && Math.random() < 0.6) next = chainClause(clauses, lastChar, used);
+      else if (lastChar && Math.random() < chainProb) next = chainClause(clauses, lastChar, used);
       if (!next) next = randomClause(clauses, used);
       used.add(next);
       if (lastChar && next[0] === lastChar) sentence += next.slice(1);

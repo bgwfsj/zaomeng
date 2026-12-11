@@ -3,7 +3,7 @@
 
 // ---------- 状态 ----------
 const LS_KEY = 'mengyouzhe_v1';
-const PERSONAL_WEIGHT = 2;
+const DREAM_DEFAULTS = { length: 130, chain: 60, clauses: 3, fragment: 12, personal: 2 };
 const DREAM_LOG_CAP = 200;
 
 let state = loadState();
@@ -47,7 +47,7 @@ function defaultState() {
   return {
     dreamers: [{ id: 'u_me', name: '我', personal: PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] }],
     currentId: 'u_me',
-    settings: { sound: true }
+    settings: { sound: true, dream: Object.assign({}, DREAM_DEFAULTS) }
   };
 }
 function loadState() {
@@ -57,6 +57,7 @@ function loadState() {
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.dreamers) || s.dreamers.length === 0) return defaultState();
     if (!s.settings) s.settings = { sound: true };
+    s.settings.dream = Object.assign({}, DREAM_DEFAULTS, s.settings.dream || {});
     return s;
   } catch (e) { return defaultState(); }
 }
@@ -64,10 +65,14 @@ function saveState() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 function cur() {
   return state.dreamers.find(function (d) { return d.id === state.currentId; }) || state.dreamers[0];
 }
-function buildEngine() { return buildChain(BASE_CORPUS_TEXT, cur().personal, PERSONAL_WEIGHT); }
+function dreamParams() { return state.settings.dream; }
+function buildEngine() { return buildChain(BASE_CORPUS_TEXT, cur().personal, dreamParams()); }
 
 // ---------- 做梦 ----------
-function dreamLength() { return 80 + Math.floor(Math.random() * 101); } // 80–180 约半屏到一屏
+function dreamLength() {
+  const len = dreamParams().length || 130;
+  return Math.round(len * (0.8 + Math.random() * 0.4)); // 目标字数 ±20%
+}
 
 function splitDream(s) {
   return String(s).split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
@@ -145,7 +150,7 @@ function presentDream(text) {
 }
 function startDream(seedText) {
   if (typing) { toast('还在梦里'); return; }
-  presentDream(dreamOnce(chain, dreamLength(), seedText));
+  presentDream(dreamOnce(chain, dreamLength(), seedText, dreamParams()));
 }
 
 function feedPersonal(text) {
@@ -320,6 +325,7 @@ byId('btn-history').addEventListener('click', function () {
 byId('btn-settings').addEventListener('click', function () {
   renderDreamers();
   renderAbout();
+  renderDreamSliders();
   byId('sound-desc').textContent = state.settings.sound ? '开' : '关';
   openSheet('sheet-settings');
 });byId('btn-sound-row').addEventListener('click', toggleSound);
@@ -356,6 +362,61 @@ function renderAbout() {
   byId('about').innerHTML = '梦游者 · v' + APP_VERSION + (NativeBridge.ok ? '' : ' 网页预览版') + '<br>基础语料 · 电影 / 诗 / 书 / 歌 / 时代<br>做梦人 · ' + esc(cur().name) + ' · 个人语料 ' + n + ' 字';
 }
 
+
+// ---------- 梦境参数设置 ----------
+function dreamFmt(key, v) {
+  if (key === 'length') return v + ' 字';
+  if (key === 'chain') return v + '%';
+  if (key === 'clauses') return v + ' 块';
+  if (key === 'fragment') return v + ' 字';
+  if (key === 'personal') return v + ' 倍';
+  return String(v);
+}
+function renderDreamSliders() {
+  const d = dreamParams();
+  const rows = [
+    ['slider-dream-length', 'val-dream-length', d.length],
+    ['slider-dream-chain', 'val-dream-chain', d.chain],
+    ['slider-dream-clauses', 'val-dream-clauses', d.clauses],
+    ['slider-dream-fragment', 'val-dream-fragment', d.fragment],
+    ['slider-dream-personal', 'val-dream-personal', d.personal]
+  ];
+  rows.forEach(function (r) {
+    const s = byId(r[0]), v = byId(r[1]);
+    if (s) s.value = r[2];
+    if (v) v.textContent = dreamFmt(r[0].replace('slider-dream-', ''), r[2]);
+  });
+}
+function bindDreamSliders() {
+  const keys = {
+    'slider-dream-length': 'length',
+    'slider-dream-chain': 'chain',
+    'slider-dream-clauses': 'clauses',
+    'slider-dream-fragment': 'fragment',
+    'slider-dream-personal': 'personal'
+  };
+  Object.keys(keys).forEach(function (id) {
+    const el = byId(id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      const key = keys[id];
+      const v = parseInt(el.value, 10);
+      state.settings.dream[key] = v;
+      const valEl = byId(id.replace('slider-', 'val-'));
+      if (valEl) valEl.textContent = dreamFmt(key, v);
+      chain = buildEngine(); // 片段长短 / 个人权重变了要重新拆语料
+      saveState();
+    });
+  });
+  const reset = byId('btn-dream-reset');
+  if (reset) reset.addEventListener('click', function () {
+    state.settings.dream = Object.assign({}, DREAM_DEFAULTS);
+    chain = buildEngine();
+    renderDreamSliders();
+    saveState();
+    toast('梦境参数已恢复默认');
+  });
+}
 byId('btn-add-dreamer').addEventListener('click', function () {
   byId('new-name').value = '';
   openSheet('sheet-new');
@@ -610,6 +671,7 @@ updateCounts();
 renderDreamers();
 updateAutoBtn();
 updateReadBtn();
+bindDreamSliders();
 const updDesc = byId('update-desc');
 if (updDesc) updDesc.textContent = 'v' + APP_VERSION;
 

@@ -134,7 +134,18 @@ textarea:focus,input[type=text]:focus{border-color:var(--gold);}
   .controls{gap:6px; padding:8px 10px 20px;}
   .btn-main{padding:11px 18px; font-size:13px;}
   .btn-ghost{padding:9px 11px; font-size:11px;}
-}</style>
+}
+/* ---------- 梦境参数滑块 ---------- */
+.group-title{font-size:11px; color:var(--weak); letter-spacing:.12em; margin:0 0 4px;}
+.slider-row{padding:10px 0 12px; border-bottom:1px solid rgba(75,86,116,.22);}
+.slider-row:last-of-type{border-bottom:none;}
+.slider-head{display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;}
+.slider-label{font-size:14px; color:var(--ink);}
+.slider-val{font-size:12px; color:var(--gold);}
+input[type=range]{-webkit-appearance:none; appearance:none; width:100%; height:18px; background:transparent; cursor:pointer;}
+input[type=range]::-webkit-slider-runnable-track{height:3px; border-radius:2px; background:rgba(132,145,171,.35);}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none; appearance:none; width:16px; height:16px; margin-top:-6.5px; border-radius:50%; background:var(--gold); box-shadow:0 0 10px rgba(232,200,122,.5);}
+input[type=range]:active::-webkit-slider-thumb{transform:scale(1.15);}</style>
 </head>
 <body>
 <canvas id="motes"></canvas>
@@ -194,11 +205,35 @@ textarea:focus,input[type=text]:focus{border-color:var(--gold);}
     <h2 class="sheet-title">做梦人</h2>
     <div class="list" id="dreamer-list"></div>
     <button class="btn-ghost list-add" id="btn-add-dreamer">＋ 新建做梦人</button>
+    <div class="group">
+      <p class="group-title">梦境</p>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">梦的长度</span><span class="slider-val" id="val-dream-length">130 字</span></div>
+        <input type="range" id="slider-dream-length" min="60" max="300" step="10">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">接龙顺滑度</span><span class="slider-val" id="val-dream-chain">60%</span></div>
+        <input type="range" id="slider-dream-chain" min="0" max="100" step="5">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">句子长短</span><span class="slider-val" id="val-dream-clauses">3 块</span></div>
+        <input type="range" id="slider-dream-clauses" min="1" max="4" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">片段长短</span><span class="slider-val" id="val-dream-fragment">12 字</span></div>
+        <input type="range" id="slider-dream-fragment" min="6" max="20" step="1">
+      </div>
+      <div class="slider-row">
+        <div class="slider-head"><span class="slider-label">自己的话浓度</span><span class="slider-val" id="val-dream-personal">2 倍</span></div>
+        <input type="range" id="slider-dream-personal" min="1" max="5" step="1">
+      </div>
+      <button class="btn-ghost list-add" id="btn-dream-reset">恢复默认</button>
+    </div>
 
     <div class="group">
       <button class="row" id="btn-import">导入长文 <span class="row-desc">喂给当前做梦人</span></button>
       <button class="row" id="btn-sound-row">声音 <span class="row-desc" id="sound-desc">开</span></button>
-      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.2</span></button>
+      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.3</span></button>
       <button class="row" id="btn-clear-log">清空梦史</button>
       <button class="row danger" id="btn-clear-personal">清空个人语料</button>
     </div>
@@ -284,7 +319,8 @@ function cleanText(s) {
 
 // 拆出短分句：去掉章节标题/书名号/破折号/省略号，按标点断开；
 // 超长的句子按"常用词边界"再切，避免整段复读。
-function extractClauses(text) {
+function extractClauses(text, maxLen) {
+  const M = maxLen || 12;
   const t = String(text)
     .replace(/【[^】]*】/g, '')
     .replace(/[《》]/g, '')
@@ -299,14 +335,15 @@ function extractClauses(text) {
     if (!p) continue;
     let i = 0;
     while (i < p.length) {
-      let j = Math.min(i + 12, p.length);
-      if (p.length - i > 12) {
+      let j = Math.min(i + M, p.length);
+      if (p.length - i > M) {
         let cut = -1;
-        for (let k = i + 6; k <= i + 12 && k < p.length; k++) {
+        const from = Math.min(i + 6, i + M - 1);
+        for (let k = from; k < i + M && k < p.length; k++) {
           if (BREAK.test(p[k])) { cut = k + 1; break; }
         }
         if (cut > i) j = cut;
-        else j = Math.min(i + 10, p.length);
+        else j = Math.min(i + M, p.length);
       }
       const seg = p.slice(i, j);
       if (seg.length >= 2) out.push(seg);
@@ -326,10 +363,12 @@ function extractClauses(text) {
   });
 }
 
-function buildChain(baseText, personalText, personalWeight) {
-  const w = personalWeight || 2;
+function buildChain(baseText, personalText, params) {
+  const p = params || {};
+  const w = p.personal || 2;
+  const M = p.fragment || 12;
   const t = cleanText(baseText) + cleanText(personalText || '').repeat(w);
-  return { text: t, clauses: extractClauses(t) };
+  return { text: t, clauses: extractClauses(t, M) };
 }
 
 // 挑一个没用过的分句（都用过了才允许复用）
@@ -357,7 +396,10 @@ function chainClause(clauses, lastChar, used) {
   return pool[Math.floor(Math.random() * pool.length)];
 }
 
-function dreamOnce(chain, len, seedText) {
+function dreamOnce(chain, len, seedText, params) {
+  const p = params || {};
+  const chainProb = (typeof p.chain === 'number') ? p.chain / 100 : 0.6;
+  const clauseCap = p.clauses || 3;
   const clauses = chain.clauses;
   if (!clauses || clauses.length === 0) return '它还在等一点语料';
   const seed = cleanText(seedText || '');
@@ -371,12 +413,12 @@ function dreamOnce(chain, len, seedText) {
     // 一句 = 1–3 个分句，顶针衔接，去掉重复的字
     let sentence = '';
     let lastChar = null;
-    const maxClauses = 1 + Math.floor(Math.random() * 3);
+    const maxClauses = 1 + Math.floor(Math.random() * clauseCap);
     let k = 0;
     while (k < maxClauses || sentence.length < 5) {
       let next = null;
       if (!seedUsed && seedClauses.length > 0) { next = seedClauses[0]; seedUsed = true; }
-      else if (lastChar && Math.random() < 0.6) next = chainClause(clauses, lastChar, used);
+      else if (lastChar && Math.random() < chainProb) next = chainClause(clauses, lastChar, used);
       if (!next) next = randomClause(clauses, used);
       used.add(next);
       if (lastChar && next[0] === lastChar) sentence += next.slice(1);
@@ -393,7 +435,7 @@ function dreamOnce(chain, len, seedText) {
 }
 // ===== 原生桥（WebView 壳）与备份/在线更新 =====
 // 打包后由 MainActivity 挂载 window.AppNative；网页预览时自动降级。
-const APP_VERSION = '0.2.2';
+const APP_VERSION = '0.2.3';
 
 const NativeBridge = {
   ok: typeof window.AppNative !== 'undefined' && !!window.AppNative,
@@ -513,7 +555,7 @@ function startUpdate(r) {
 
 // ---------- 状态 ----------
 const LS_KEY = 'mengyouzhe_v1';
-const PERSONAL_WEIGHT = 2;
+const DREAM_DEFAULTS = { length: 130, chain: 60, clauses: 3, fragment: 12, personal: 2 };
 const DREAM_LOG_CAP = 200;
 
 let state = loadState();
@@ -557,7 +599,7 @@ function defaultState() {
   return {
     dreamers: [{ id: 'u_me', name: '我', personal: PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] }],
     currentId: 'u_me',
-    settings: { sound: true }
+    settings: { sound: true, dream: Object.assign({}, DREAM_DEFAULTS) }
   };
 }
 function loadState() {
@@ -567,6 +609,7 @@ function loadState() {
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.dreamers) || s.dreamers.length === 0) return defaultState();
     if (!s.settings) s.settings = { sound: true };
+    s.settings.dream = Object.assign({}, DREAM_DEFAULTS, s.settings.dream || {});
     return s;
   } catch (e) { return defaultState(); }
 }
@@ -574,10 +617,14 @@ function saveState() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 function cur() {
   return state.dreamers.find(function (d) { return d.id === state.currentId; }) || state.dreamers[0];
 }
-function buildEngine() { return buildChain(BASE_CORPUS_TEXT, cur().personal, PERSONAL_WEIGHT); }
+function dreamParams() { return state.settings.dream; }
+function buildEngine() { return buildChain(BASE_CORPUS_TEXT, cur().personal, dreamParams()); }
 
 // ---------- 做梦 ----------
-function dreamLength() { return 80 + Math.floor(Math.random() * 101); } // 80–180 约半屏到一屏
+function dreamLength() {
+  const len = dreamParams().length || 130;
+  return Math.round(len * (0.8 + Math.random() * 0.4)); // 目标字数 ±20%
+}
 
 function splitDream(s) {
   return String(s).split('\n').map(function (x) { return x.trim(); }).filter(function (x) { return x; });
@@ -655,7 +702,7 @@ function presentDream(text) {
 }
 function startDream(seedText) {
   if (typing) { toast('还在梦里'); return; }
-  presentDream(dreamOnce(chain, dreamLength(), seedText));
+  presentDream(dreamOnce(chain, dreamLength(), seedText, dreamParams()));
 }
 
 function feedPersonal(text) {
@@ -830,6 +877,7 @@ byId('btn-history').addEventListener('click', function () {
 byId('btn-settings').addEventListener('click', function () {
   renderDreamers();
   renderAbout();
+  renderDreamSliders();
   byId('sound-desc').textContent = state.settings.sound ? '开' : '关';
   openSheet('sheet-settings');
 });byId('btn-sound-row').addEventListener('click', toggleSound);
@@ -866,6 +914,61 @@ function renderAbout() {
   byId('about').innerHTML = '梦游者 · v' + APP_VERSION + (NativeBridge.ok ? '' : ' 网页预览版') + '<br>基础语料 · 电影 / 诗 / 书 / 歌 / 时代<br>做梦人 · ' + esc(cur().name) + ' · 个人语料 ' + n + ' 字';
 }
 
+
+// ---------- 梦境参数设置 ----------
+function dreamFmt(key, v) {
+  if (key === 'length') return v + ' 字';
+  if (key === 'chain') return v + '%';
+  if (key === 'clauses') return v + ' 块';
+  if (key === 'fragment') return v + ' 字';
+  if (key === 'personal') return v + ' 倍';
+  return String(v);
+}
+function renderDreamSliders() {
+  const d = dreamParams();
+  const rows = [
+    ['slider-dream-length', 'val-dream-length', d.length],
+    ['slider-dream-chain', 'val-dream-chain', d.chain],
+    ['slider-dream-clauses', 'val-dream-clauses', d.clauses],
+    ['slider-dream-fragment', 'val-dream-fragment', d.fragment],
+    ['slider-dream-personal', 'val-dream-personal', d.personal]
+  ];
+  rows.forEach(function (r) {
+    const s = byId(r[0]), v = byId(r[1]);
+    if (s) s.value = r[2];
+    if (v) v.textContent = dreamFmt(r[0].replace('slider-dream-', ''), r[2]);
+  });
+}
+function bindDreamSliders() {
+  const keys = {
+    'slider-dream-length': 'length',
+    'slider-dream-chain': 'chain',
+    'slider-dream-clauses': 'clauses',
+    'slider-dream-fragment': 'fragment',
+    'slider-dream-personal': 'personal'
+  };
+  Object.keys(keys).forEach(function (id) {
+    const el = byId(id);
+    if (!el) return;
+    el.addEventListener('input', function () {
+      const key = keys[id];
+      const v = parseInt(el.value, 10);
+      state.settings.dream[key] = v;
+      const valEl = byId(id.replace('slider-', 'val-'));
+      if (valEl) valEl.textContent = dreamFmt(key, v);
+      chain = buildEngine(); // 片段长短 / 个人权重变了要重新拆语料
+      saveState();
+    });
+  });
+  const reset = byId('btn-dream-reset');
+  if (reset) reset.addEventListener('click', function () {
+    state.settings.dream = Object.assign({}, DREAM_DEFAULTS);
+    chain = buildEngine();
+    renderDreamSliders();
+    saveState();
+    toast('梦境参数已恢复默认');
+  });
+}
 byId('btn-add-dreamer').addEventListener('click', function () {
   byId('new-name').value = '';
   openSheet('sheet-new');
@@ -1120,6 +1223,7 @@ updateCounts();
 renderDreamers();
 updateAutoBtn();
 updateReadBtn();
+bindDreamSliders();
 const updDesc = byId('update-desc');
 if (updDesc) updDesc.textContent = 'v' + APP_VERSION;
 
