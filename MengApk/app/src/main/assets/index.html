@@ -198,7 +198,7 @@ textarea:focus,input[type=text]:focus{border-color:var(--gold);}
     <div class="group">
       <button class="row" id="btn-import">导入长文 <span class="row-desc">喂给当前做梦人</span></button>
       <button class="row" id="btn-sound-row">声音 <span class="row-desc" id="sound-desc">开</span></button>
-      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.1</span></button>
+      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.2</span></button>
       <button class="row" id="btn-clear-log">清空梦史</button>
       <button class="row danger" id="btn-clear-personal">清空个人语料</button>
     </div>
@@ -393,7 +393,7 @@ function dreamOnce(chain, len, seedText) {
 }
 // ===== 原生桥（WebView 壳）与备份/在线更新 =====
 // 打包后由 MainActivity 挂载 window.AppNative；网页预览时自动降级。
-const APP_VERSION = '0.2.1';
+const APP_VERSION = '0.2.2';
 
 const NativeBridge = {
   ok: typeof window.AppNative !== 'undefined' && !!window.AppNative,
@@ -767,7 +767,7 @@ function stopSpeak() {
   updateReadBtn();
 }
 const TTS_ERR_MSG = {
-  'tts-init-failed': '语音初始化失败，请在系统设置里检查文字转语音',
+  'tts-init-failed': '语音引擎启动失败：请到系统「文字转语音」设置里启用语音引擎并下载中文语音包后重试',
   'zh-voice-unavailable': '没有可用的中文语音，请在系统设置里下载中文语音数据',
   'tts-not-ready': '语音引擎还没准备好，稍后再试',
   'tts-play-error': '朗读失败，请重试',

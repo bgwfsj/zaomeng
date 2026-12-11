@@ -257,7 +257,7 @@ function stopSpeak() {
   updateReadBtn();
 }
 const TTS_ERR_MSG = {
-  'tts-init-failed': '语音初始化失败，请在系统设置里检查文字转语音',
+  'tts-init-failed': '语音引擎启动失败：请到系统「文字转语音」设置里启用语音引擎并下载中文语音包后重试',
   'zh-voice-unavailable': '没有可用的中文语音，请在系统设置里下载中文语音数据',
   'tts-not-ready': '语音引擎还没准备好，稍后再试',
   'tts-play-error': '朗读失败，请重试',

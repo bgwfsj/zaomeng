@@ -1,6 +1,9 @@
 package com.bgwfsj.mengyouzhe;
 
 import android.content.Context;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -10,6 +13,8 @@ import android.widget.Toast;
 
 import org.json.JSONObject;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
@@ -22,6 +27,8 @@ public class Bridge {
     private boolean ttsReady = false;
     private String pendingText;
     private String pendingCbId;
+    private List<String> ttsEnginePackages;
+    private int ttsEngineIdx = 0;
 
     public Bridge(Context ctx, WebView web) {
         this.ctx = ctx;
@@ -73,39 +80,68 @@ public class Bridge {
         });
     }
 
-    // ---------- Native TTS (Android TextToSpeech, zh voice preferred) ----------
+    // ---------- Native TTS (try default engine first, then every installed engine) ----------
+    private List<String> findTtsEngines() {
+        List<String> out = new ArrayList<String>();
+        try {
+            Intent ttsIntent = new Intent(TextToSpeech.Engine.INTENT_ACTION_TTS_SERVICE);
+            List<ResolveInfo> ris = ctx.getPackageManager().queryIntentServices(ttsIntent, 0);
+            if (ris != null) {
+                for (ResolveInfo ri : ris) {
+                    if (ri != null && ri.serviceInfo != null && ri.serviceInfo.packageName != null) {
+                        String p = ri.serviceInfo.packageName;
+                        if (!out.contains(p)) out.add(p);
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        return out;
+    }
+
     private void initTts() {
         if (tts != null) return;
+        ttsEnginePackages = findTtsEngines();
+        ttsEngineIdx = 0;
+        tryEngine(0);
+    }
+
+    private void tryEngine(final int idx) {
+        final String pkg;
+        if (idx == 0) {
+            pkg = null; // system default engine
+        } else if (ttsEnginePackages != null && idx - 1 < ttsEnginePackages.size()) {
+            pkg = ttsEnginePackages.get(idx - 1);
+        } else {
+            ttsReady = false;
+            failPending("tts-init-failed");
+            return;
+        }
         tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
             @Override
             public void onInit(int status) {
-                if (status != TextToSpeech.SUCCESS) {
-                    ttsReady = false;
-                    failPending("tts-init-failed");
-                    return;
-                }
-                if (!setupZhVoice()) {
-                    ttsReady = false;
-                    failPending("zh-voice-unavailable");
-                    return;
-                }
-                ttsReady = true;
-                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                    @Override public void onStart(String utteranceId) { ttsEvent("start", utteranceId); }
-                    @Override public void onDone(String utteranceId) { ttsEvent("done", utteranceId); }
-                    @Override public void onError(String utteranceId) { ttsEvent("error", utteranceId); }
-                    @Override public void onError(String utteranceId, int errorCode) { ttsEvent("error", utteranceId); }
-                    @Override public void onStop(String utteranceId, boolean interrupted) { ttsEvent("stop", utteranceId); }
-                });
-                if (pendingCbId != null) {
-                    String text = pendingText;
-                    String cbId = pendingCbId;
-                    pendingText = null;
-                    pendingCbId = null;
-                    doSpeak(text, cbId);
+                if (status == TextToSpeech.SUCCESS && setupZhVoice()) {
+                    ttsReady = true;
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String utteranceId) { ttsEvent("start", utteranceId); }
+                        @Override public void onDone(String utteranceId) { ttsEvent("done", utteranceId); }
+                        @Override public void onError(String utteranceId) { ttsEvent("error", utteranceId); }
+                        @Override public void onError(String utteranceId, int errorCode) { ttsEvent("error", utteranceId); }
+                        @Override public void onStop(String utteranceId, boolean interrupted) { ttsEvent("stop", utteranceId); }
+                    });
+                    if (pendingCbId != null) {
+                        String text = pendingText;
+                        String cbId = pendingCbId;
+                        pendingText = null;
+                        pendingCbId = null;
+                        doSpeak(text, cbId);
+                    }
+                } else {
+                    try { tts.shutdown(); } catch (Exception ignored) { }
+                    tts = null;
+                    tryEngine(idx + 1);
                 }
             }
-        });
+        }, pkg);
     }
 
     private boolean isZh(Voice v) {
@@ -164,7 +200,12 @@ public class Bridge {
             initTts();
             return;
         }
-        if (!ttsReady) { respondFail(cbId, "tts-not-ready"); return; }
+        if (!ttsReady) {
+            // engine still initializing: queue this request (replaces any older one)
+            pendingText = text;
+            pendingCbId = cbId;
+            return;
+        }
         doSpeak(text, cbId);
     }
 

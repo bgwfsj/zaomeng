@@ -1,6 +1,6 @@
 # 梦游者 · 交接文档
 
-当前版本：v0.2.1（2026-12-11）
+当前版本：v0.2.2（2026-12-11）
 
 ## 一句话
 "梦游者"是一个造梦 App：点一下，它把电影、诗、书、歌词、教材与时代记忆的碎片
@@ -13,10 +13,10 @@
 - `src/`：模块化源码（模板 + style.css + corpus/engine/bridge/app 四个 JS 模块）。
 - `语料/`：基础语料（7 个 txt，约 9.5 万内容字符）、个人语料种子、时代记忆原始素材与清洗过程。
 - `MengApk/`：安卓 WebView 壳工程（MainActivity + JS 桥 + 备份 + 在线更新 + 通知），图标深蓝夜空金月亮。
-- `梦游者.apk`：当前安装包（v0.2.1，正式签名）；`梦游者-v0.2.1.apk` 留档；`bu-0.2.1.apk` 为 GitHub Release 上传件。
+- `梦游者.apk`：当前安装包（v0.2.2，正式签名）；`梦游者-v0.2.2.apk` 留档；`bu-0.2.2.apk` 为 GitHub Release 上传件。
 - `keystore/meng-release.jks`：release 签名密钥（git 忽略，永久不变）。
 - `_tools/`：verify（构建+无头回归）/ build-release（Gradle 打包）/ verify-apk（产物校验）/ release-gh（gh 发版）。
-- 回归：唤醒→做梦→再梦替换全 PASS；APK 校验：签名证书 + 包内页面 hash + versionName 0.2.1 全 PASS。
+- 回归：唤醒→做梦→再梦替换全 PASS；APK 校验：签名证书 + 包内页面 hash + versionName 0.2.2 全 PASS。
 
 ## 功能清单
 - 唤醒幕：深色半透明幕，点击"唤醒它"直接开始做梦（默认不弹输入框）。
@@ -41,7 +41,7 @@
 尊重 prefers-reduced-motion。
 
 ## 待办（用户下一阶段）
-1. 首次发版：确认创建 GitHub 公开仓库 `bgwfsj/zaomeng` → push → tag v0.1.0 → Release 上传 `bu-0.2.1.apk`。
+1. 首次发版：确认创建 GitHub 公开仓库 `bgwfsj/zaomeng` → push → tag v0.1.0 → Release 上传 `bu-0.2.2.apk`。
 2. 后续发版：改版本号（bridge.js APP_VERSION、app/build.gradle、MainActivity.VERSION_NAME）→ verify →
    build-release → verify-apk → 复制产物 → git tag → GitHub Release。
 
