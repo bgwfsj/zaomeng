@@ -10,14 +10,14 @@ src/                 源码（只改这里，生成文件不直接编辑）
   index.html         HTML 骨架（唤醒幕 / 主界面 / 各底部 sheet / 更新弹层）
   css/style.css      全部样式（深蓝夜空 + 光晕 + 星尘 + 宋体全屏居中）
   js/
-    corpus.js        语料占位符 __BASE_CORPUS__ / __PERSONAL_SEED__（构建时注入）
+    corpus.js        语料占位符 __BASE_CORPUS_MAP__ / __PERSONAL_SEED__ / __K_PERSONAL_SEED__（构建时注入）
     engine.js        梦的引擎：分句清洗 / 顶针衔接 / 无标点一句一行
     bridge.js        原生桥 NativeBridge + 备份 Backups + 在线更新（APP_VERSION）
     app.js           业务逻辑：状态 / 做梦 / 喂它 / 做梦人 / 历史 / 声音 / 氛围
 梦游者.html          构建产物：自包含单文件（打包时同步到 APK assets/index.html）
 语料/
   基础/              基础语料（7 个 txt，所有做梦人共享，构建时合并内嵌）
-  个人/              默认做梦人「我」的个人语料起始为空，文字仅存本地不入库
+  个人/              角色 k 的初始个人语料种子（git 忽略，不入库；无文件则 k 为空）
   1997-2026时代记忆/  用户提供的 10 份时代记忆原始素材
   整理过程/           时代记忆清洗脚本与中间产物（cleaned / 原始备份 / 清洗报告）
 MengApk/             安卓 WebView 壳工程（app/src/main/assets/index.html 为打包页面）
@@ -53,7 +53,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _tools\verify-apk.ps1       
 
 ```js
 {
-  dreamers: [{ id, name, personal, inputs: [], dreamLog: [] }],  // 每个做梦人独立
+  dreamers: [
+    { id: 'u_me', name: '我', personal: 空, inputs: [], dreamLog: [] },  // 空角色
+    { id: 'u_k',  name: 'k',  personal: 种子语料, inputs: [], dreamLog: [] }   // 带个人语料
+  ],  // 每个做梦人独立；旧存档打开时自动迁移成这个结构
   currentId: 'u_me',
   settings: { sound: true }
 }
@@ -71,7 +74,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File _tools\verify-apk.ps1       
 - **主界面**：梦境文字全屏居中、逐行浮现；底部按钮：喂它（主）/ 再梦 / 一梦不醒 / 读 / 史。
 - **点一次梦一次**：每次点击只梦一次并停下；再点新的 → 旧的整段替换（不追加、不自动续梦）。
 - **喂它**：底部 sheet 输入你梦到了什么 → 追加进当前做梦人的个人语料并带着它做梦；不输入则随机做梦。
-- **做梦人**（设置）：可切换当前做梦人、新建做梦人；每个做梦人语料/梦史互相独立。
+- **做梦人**（设置）：默认两个角色「我」（初始个人语料为空）与「k」（初始含 `语料/个人/*.txt` 注入的语料）；
+  可切换、新建；每个做梦人语料/梦史互相独立。旧存档（没有 k 角色）打开时自动迁移：语料移到 k，「我」保持干净。
 - **导入长文**：文件选择器读 .txt（UTF-8 优先，乱码自动试 GB18030）→ 追加进当前做梦人的个人语料。
 - **声音**：WebAudio 合成雨、风、低音垫与随机风铃；开关持久化。
 - **读**：SpeechSynthesis 中文女声朗读最近一次梦。

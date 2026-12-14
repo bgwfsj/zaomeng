@@ -27,7 +27,19 @@ $jsParts = @(
   [IO.File]::ReadAllText((Join-Path $root 'src\js\app.js'), [Text.Encoding]::UTF8)
 )
 $js = $jsParts -join "`n"
-$js = $js.Replace('__BASE_CORPUS_MAP__', $mapJson).Replace('"__PERSONAL_SEED__"', '""')
+# 2.5) 角色 k 的初始个人语料（语料/个人/*.txt，git 忽略；无文件则为空）
+$kSeed = ''
+$kPersonalDir = Join-Path $root '语料\个人'
+if (Test-Path $kPersonalDir) {
+  $kParts = @()
+  Get-ChildItem (Join-Path $kPersonalDir '*.txt') | Sort-Object Name | ForEach-Object {
+    $kParts += [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8)
+  }
+  $kSeed = $kParts -join "`n"
+}
+$kSeedJson = $kSeed | ConvertTo-Json -Compress
+
+$js = $js.Replace('__BASE_CORPUS_MAP__', $mapJson).Replace('"__PERSONAL_SEED__"', '""').Replace('"__K_PERSONAL_SEED__"', $kSeedJson)
 
 # 3) 语法检查
 $tmpJs = Join-Path $env:TEMP ("mengyouzhe_" + [guid]::NewGuid().ToString('N') + ".js")
@@ -49,3 +61,4 @@ Write-Host ("构建完成: " + $out)
 Write-Host ("大小: " + (Get-Item $out).Length + " 字节")
 Write-Host ("SHA256: " + $hash)
 Write-Host ("基础语料: " + $baseText.Length + " 字符")
+Write-Host ("k 个人语料种子: " + $kSeed.Length + " 字符")

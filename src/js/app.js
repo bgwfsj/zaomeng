@@ -52,7 +52,10 @@ function toast(msg) {
 // ---------- 状态存取 ----------
 function defaultState() {
   return {
-    dreamers: [{ id: 'u_me', name: '我', personal: PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] }],
+    dreamers: [
+      { id: 'u_me', name: '我', personal: PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] },
+      { id: 'u_k', name: 'k', personal: K_PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] }
+    ],
     currentId: 'u_me',
     settings: { sound: true, ambient: 50, dream: freshDreamDefaults() }
   };
@@ -68,6 +71,9 @@ function loadState() {
     if (!raw) return defaultState();
     const s = JSON.parse(raw);
     if (!s || !Array.isArray(s.dreamers) || s.dreamers.length === 0) return defaultState();
+    const mig = migrateDreamers(s.dreamers, s.currentId);
+    s.dreamers = mig.dreamers;
+    s.currentId = mig.currentId;
     if (!s.settings) s.settings = { sound: true };
     if (typeof s.settings.ambient !== 'number') s.settings.ambient = 50;
     const savedDream = s.settings.dream || {};
@@ -76,6 +82,50 @@ function loadState() {
     s.settings.dream = dream;
     return s;
   } catch (e) { return defaultState(); }
+}
+// ---------- 角色迁移：旧存档 → 「我」(空) + 「k」(带私人语料) ----------
+function migrateDreamers(dreamers, currentId) {
+  const nonEmpty = function (d) { return d && (d.personal || '').replace(/\s/g, '').length > 0; };
+  const uMe = dreamers.find(function (d) { return d.id === 'u_me'; });
+  const uK = dreamers.find(function (d) { return d.id === 'u_k'; });
+  const others = dreamers.filter(function (d) { return d.id !== 'u_me' && d.id !== 'u_k'; });
+
+  // 已经是最新结构（我=空、k 存在）→ 不动
+  if (uK && uMe && !nonEmpty(uMe)) return { dreamers: dreamers, currentId: currentId };
+
+  // 「我」：空角色；若旧存档把语料存在了我身上 → 移给 k，我保持干净
+  const me = uMe ? Object.assign({}, uMe) : { id: 'u_me', name: '我', personal: '', inputs: [], dreamLog: [] };
+  let k = uK ? Object.assign({}, uK) : null;
+  let donorId = null;
+
+  if (nonEmpty(me)) {
+    if (!k) k = { id: 'u_k', name: 'k', personal: '', inputs: [], dreamLog: [] };
+    k.personal = (k.personal || '') + me.personal;
+    k.inputs = (k.inputs || []).concat(me.inputs || []);
+    k.dreamLog = (k.dreamLog || []).concat(me.dreamLog || []);
+    me.personal = '';
+    me.inputs = [];
+    me.dreamLog = [];
+    donorId = me.id;
+  } else if (!k) {
+    const donor = others.find(nonEmpty);
+    if (donor) {
+      k = { id: 'u_k', name: 'k', personal: donor.personal, inputs: donor.inputs || [], dreamLog: donor.dreamLog || [] };
+      donorId = donor.id;
+      others.splice(others.indexOf(donor), 1);
+    } else {
+      k = { id: 'u_k', name: 'k', personal: K_PERSONAL_SEED_TEXT, inputs: [], dreamLog: [] };
+    }
+  }
+
+  const out = [me, k];
+  others.forEach(function (d) { out.push(d); });
+
+  let nextId = currentId;
+  if (donorId && nextId === donorId) nextId = 'u_k'; // 你本来在的那个角色变成了 k
+  if (!out.some(function (d) { return d.id === nextId; })) nextId = 'u_me';
+  if (nextId === 'u_k' && !nonEmpty(out[1])) nextId = 'u_me'; // k 空着就别默认停在它身上
+  return { dreamers: out, currentId: nextId };
 }
 function saveState() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
 function cur() {
