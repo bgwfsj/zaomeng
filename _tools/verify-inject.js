@@ -16,8 +16,17 @@ window.addEventListener('load', function () {
       document.body.appendChild(d);
     }, at);
   }
-  snap('after-first', 10000);
-  setTimeout(function () { document.getElementById('btn-dream').click(); }, 20000);
+  // 点唤醒幕只淡出，不应自动做梦
+  setTimeout(function () {
+    var db = document.getElementById('dream');
+    var d = document.createElement('div');
+    d.id = 'snap-wake';
+    d.textContent = 'wake children=' + db.children.length;
+    document.body.appendChild(d);
+  }, 10200);
+  setTimeout(function () { document.getElementById('btn-dream').click(); }, 11000);
+  snap('after-first', 24000);
+  setTimeout(function () { document.getElementById('btn-dream').click(); }, 25000);
   snap('after-second', 40000);
   // 设置独立页面：数滑块 / 问号按钮 / 门类开关 / 恢复默认按钮与默认值
   setTimeout(function () { document.getElementById('btn-settings').click(); }, 41000);

@@ -27,6 +27,9 @@ $args = @("--headless=old","--disable-gpu","--no-sandbox","--user-data-dir=$env:
 $p = Start-Process -FilePath $chrome -ArgumentList $args -Wait -NoNewWindow -RedirectStandardOutput $domFile -RedirectStandardError (Join-Path $env:TEMP 'meng-verify-err.txt')
 $dom = [IO.File]::ReadAllText($domFile, [Text.Encoding]::UTF8)
 
+$w = [regex]::Match($dom, '<div id="snap-wake">(.*?)</div>').Groups[1].Value
+Write-Host ("  wake  : " + $w)
+if ($w -notmatch 'wake children=0') { throw 'veil should not auto-dream' }
 $s1 = [regex]::Match($dom, '<div id="snap-after-first">(.*?)</div>').Groups[1].Value
 $s2 = [regex]::Match($dom, '<div id="snap-after-second">(.*?)</div>').Groups[1].Value
 Write-Host ("  first : " + $s1)

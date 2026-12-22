@@ -20,6 +20,11 @@ $baseText = $baseTexts -join "`n"
 
 # 2) 源码
 $css = [IO.File]::ReadAllText((Join-Path $root 'src\css\style.css'), [Text.Encoding]::UTF8)
+
+# 2.4) 版本号以 bridge.js 为准（HTML 里不要硬编码）
+$appVersion = [regex]::Match([IO.File]::ReadAllText((Join-Path $root 'src\js\bridge.js'), [Text.Encoding]::UTF8), "const APP_VERSION = '([^']+)'").Groups[1].Value
+if (-not $appVersion) { throw 'APP_VERSION not found in bridge.js' }
+$html = [IO.File]::ReadAllText((Join-Path $root 'src\index.html'), [Text.Encoding]::UTF8).Replace('__APP_VERSION__', $appVersion)
 $jsParts = @(
   [IO.File]::ReadAllText((Join-Path $root 'src\js\corpus.js'), [Text.Encoding]::UTF8),
   [IO.File]::ReadAllText((Join-Path $root 'src\js\engine.js'), [Text.Encoding]::UTF8),
@@ -50,7 +55,6 @@ if ($LASTEXITCODE -ne 0) { Remove-Item $tmpJs -Force; throw "JS 语法检查失�
 Remove-Item $tmpJs -Force
 
 # 4) 合成单文件
-$html = [IO.File]::ReadAllText((Join-Path $root 'src\index.html'), [Text.Encoding]::UTF8)
 $html = $html.Replace('<!--__CSS__-->', '<style>' + $css + '</style>').Replace('<!--__JS__-->', '<script>' + $js + '</script>')
 $out = Join-Path $root '梦游者.html'
 [IO.File]::WriteAllText($out, $html, $utf8)
@@ -62,3 +66,4 @@ Write-Host ("大小: " + (Get-Item $out).Length + " 字节")
 Write-Host ("SHA256: " + $hash)
 Write-Host ("基础语料: " + $baseText.Length + " 字符")
 Write-Host ("k 个人语料种子: " + $kSeed.Length + " 字符")
+Write-Host ("版本: v" + $appVersion)

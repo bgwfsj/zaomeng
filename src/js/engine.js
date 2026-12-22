@@ -13,6 +13,8 @@ function cleanText(s) {
 function extractClauses(text, maxLen, strange) {
   const M = maxLen || 12;
   const STR = (typeof strange === 'number') ? strange : 0.4;
+  // 陌生度越高，越保留原生态的碎句；越低越干净。40 为默认基准。
+  const STR_TH = 0.4 + (STR - 0.4) * 0.5;
   const t = String(text)
     .replace(/【[^】]*】/g, '')
     .replace(/[《》]/g, '')
@@ -48,7 +50,7 @@ function extractClauses(text, maxLen, strange) {
     if (/^[0-9]{1,3}/.test(seg) && seg.length <= 4) return false;  // 数字开头短碎片
     if (seg.length < 4) return true;
     const set = new Set(seg);
-    if (set.size / seg.length < STR) return false;                 // 低信息量循环字串
+    if (set.size / seg.length < STR_TH) return false;              // 低信息量循环字串
     if (/^着/.test(seg) && seg.length <= 4) return false;
     if (/[a-zA-Z]/.test(seg) && seg.length > 6) return false;      // 断掉的英文碎片
     return true;
@@ -100,10 +102,16 @@ function dreamOnce(chain, len, seedText, params) {
   const allowReuse = p.reuse !== 0;                        // 0=尽量不重复，1=允许复用
   const failBreak = p.chainFail === 1;                     // 1=接不上就另起一句
   const seedTimes = (typeof p.seedTimes === 'number') ? p.seedTimes : 1; // 喂的话作为开头出现几次
-  const clauses = chain.clauses;
-  if (!clauses || clauses.length === 0) return '它还在等一点语料';
+  const allClauses = chain.clauses;
+  if (!allClauses || allClauses.length === 0) return '它还在等一点语料';
   const seed = cleanText(seedText || '');
-  const seedClauses = seed ? extractClauses(seed) : [];
+  const strangeness = ((typeof p.strangeness === 'number') ? p.strangeness : 40) / 100;
+  const seedClauses = seed ? extractClauses(seed, p.fragment || 12, strangeness) : [];
+  // 带话入睡的那句只作为开头出现，不再混进普通碎片池，避免同一句被反复放大
+  const seedSet = new Set(seedClauses);
+  const clauses = (seedSet.size && allClauses.some(function (c) { return !seedSet.has(c); }))
+    ? allClauses.filter(function (c) { return !seedSet.has(c); })
+    : allClauses;
   const used = new Set();
   const lines = [];
   let total = 0;
@@ -120,6 +128,7 @@ function dreamOnce(chain, len, seedText, params) {
       let next = null;
       const wantChain = lastTail && Math.random() < chainProb;
       if (!usedSeed && seedLeft > 0) { next = seedClauses[Math.floor(Math.random() * seedClauses.length)]; usedSeed = true; }
+      else if (usedSeed) break; // 喂的话独立成行，不和后面的碎片接成一大句
       else if (wantChain) next = chainClause(clauses, lastTail, used, allowReuse, order);
       if (!next && failBreak && wantChain && sentence.length >= minWords) break; // 接不上，另起一句
       if (!next) next = randomClause(clauses, used, allowReuse);

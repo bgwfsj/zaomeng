@@ -77,7 +77,7 @@
     <div class="group">
       <p class="group-title">语料门类</p>
       <div id="cat-list"></div>
-      <p class="sheet-note">基础语料对所有做梦人相同；关掉的门类不再入梦。</p>
+      <p class="sheet-note">基础语料对所有做梦人相同；关掉的门类不再入梦。个人语料只属于各自，且比基础语料权重更高。</p>
     </div>
 
     <div class="group">
@@ -173,9 +173,10 @@
     <div class="group">
       <p class="group-title">数据</p>
       <button class="row" id="btn-import">导入长文 <span class="row-desc">喂给当前做梦人</span></button>
-      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v0.2.4</span></button>
+      <button class="row" id="btn-check-update">检查更新 <span class="row-desc" id="update-desc">v__APP_VERSION__</span></button>
       <button class="row" id="btn-clear-log">清空梦史</button>
       <button class="row danger" id="btn-clear-personal">清空个人语料</button>
+      <button class="row" id="btn-restore-backup">恢复最近备份 <span class="row-desc" id="backup-desc">—</span></button>
     </div>
 
     <p class="about" id="about"></p>
@@ -236,6 +237,21 @@
     <div class="sheet-actions">
       <button class="btn-ghost" id="btn-update-later">稍后</button>
       <button class="btn-primary" id="btn-update-now">立即更新</button>
+    </div>
+  </div>
+</div>
+
+<!-- 恢复备份 -->
+<div class="sheet" id="sheet-backup">
+  <div class="sheet-handle"></div>
+  <div class="sheet-body">
+    <p class="kicker">备份</p>
+    <h2 class="sheet-title">恢复最近备份？</h2>
+    <p class="sheet-sub" id="backup-info"></p>
+    <p class="sheet-note">会用备份里的语料、梦史和设置覆盖当前全部数据；当前内容无法撤回。</p>
+    <div class="sheet-actions">
+      <button class="btn-danger" id="btn-backup-ok">恢复</button>
+      <button class="btn-ghost" id="btn-backup-cancel">取消</button>
     </div>
   </div>
 </div>

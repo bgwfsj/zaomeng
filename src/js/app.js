@@ -3,6 +3,7 @@
 
 // ---------- 状态 ----------
 const LS_KEY = 'mengyouzhe_v1';
+let buildTick = 0;
 const DREAM_DEFAULTS = {
   length: 130, chain: 60, clauses: 3, fragment: 12, personal: 2,
   order: 1, minWords: 5, maxWords: 20, reuse: 1,
@@ -21,6 +22,8 @@ let autoTimer = null;
 let lastDream = '';
 let speaking = false;
 let confirmAction = null;
+let backupContent = null;
+let pendingDream = null;
 let historyTab = 'dreams';
 let toastTimer = null;
 let masterGain = null;
@@ -127,7 +130,13 @@ function migrateDreamers(dreamers, currentId) {
   if (nextId === 'u_k' && !nonEmpty(out[1])) nextId = 'u_me'; // k 空着就别默认停在它身上
   return { dreamers: out, currentId: nextId };
 }
-function saveState() { localStorage.setItem(LS_KEY, JSON.stringify(state)); }
+function saveState() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(state));
+  } catch (e) {
+    toast('本地存储写入失败，可能是空间已满；请删掉一些梦史或备份后重试');
+  }
+}
 function cur() {
   return state.dreamers.find(function (d) { return d.id === state.currentId; }) || state.dreamers[0];
 }
@@ -141,6 +150,16 @@ function enabledBaseText() {
   return parts.join('\n');
 }
 function buildEngine() { return buildChain(enabledBaseText(), cur().personal, dreamParams()); }
+// 参数连续变化时别每次都全量拆语料；停手 150ms 后再重建
+function scheduleRebuild(delay) {
+  const token = ++buildTick;
+  clearTimeout(rebuildTimer);
+  rebuildTimer = setTimeout(function () {
+    if (token !== buildTick) return;
+    chain = buildEngine();
+  }, (typeof delay === 'number') ? delay : 150);
+}
+let rebuildTimer = null;
 
 // ---------- 做梦 ----------
 function dreamLength() {
@@ -189,13 +208,14 @@ function clearAutoTimer() {
 function presentDream(text) {
   clearTypeTimers();
   typing = true;
+  pendingDream = text;
   const box = byId('dream');
   box.innerHTML = '';
   byId('empty-hint').style.display = 'none';
   const wrap0 = byId('dream-wrap');
   if (wrap0) wrap0.scrollTop = 0;
-  lastDream = text;
   stopSpeak();
+  lastDream = text;
   const lines = splitDream(text);
   const dp = dreamParams();
   const speed = dp.speed || 700;
@@ -225,6 +245,7 @@ function presentDream(text) {
   }
   function finish() {
     typing = false;
+    pendingDream = null;
     logDream(text);
     if (autoOn) {
       autoTimer = setTimeout(function () {
@@ -238,6 +259,36 @@ function presentDream(text) {
 function startDream(seedText) {
   if (typing) { toast('还在梦里'); return; }
   presentDream(dreamOnce(chain, dreamLength(), seedText, dreamParams()));
+}
+
+// 切后台时，把正在浮现的梦一次性落定，回来不会看到半截
+function finishDreamNow() {
+  if (!typing || !pendingDream) return;
+  clearTypeTimers();
+  const text = pendingDream;
+  pendingDream = null;
+  presentDreamDone(text);
+  logDream(text);
+}
+function presentDreamDone(text) {
+  const box = byId('dream');
+  box.innerHTML = '';
+  byId('empty-hint').style.display = 'none';
+  const lines = splitDream(text);
+  const dp = dreamParams();
+  const hlN = (typeof dp.highlight === 'number') ? dp.highlight : 2;
+  const hlCount = Math.min((typeof dp.hlLines === 'number') ? dp.hlLines : 1, lines.length);
+  const hlSet = new Set();
+  while (hlSet.size < hlCount) hlSet.add(Math.floor(Math.random() * lines.length));
+  lines.forEach(function (line, i) {
+    const p = document.createElement('p');
+    p.innerHTML = hlSet.has(i) ? highlightLine(line, hlN) : line;
+    p.classList.add('show');
+    box.appendChild(p);
+  });
+  const wrap = byId('dream-wrap');
+  if (wrap) wrap.scrollTop = 0;
+  typing = false;
 }
 
 function feedPersonal(text) {
@@ -404,12 +455,27 @@ if ('speechSynthesis' in window && speechSynthesis.onvoiceschanged !== undefined
   speechSynthesis.onvoiceschanged = function () { /* 语音列表异步加载，朗读时会自动挑中文女声 */ };
 }
 
+document.addEventListener('visibilitychange', function () {
+  if (document.hidden) {
+    stopSpeak();
+    clearAutoTimer();
+    finishDreamNow();
+    return;
+  }
+  if (state.settings.sound && actx && actx.state === 'suspended') { try { actx.resume(); } catch (e) {} }
+  if (autoOn && !typing) startDream(); // 回前台继续一梦不醒
+});
+
 byId('btn-history').addEventListener('click', function () {
   historyTab = 'dreams';
   renderHistory();
   openSheet('sheet-history');
 });
 byId('btn-settings').addEventListener('click', function () {
+  loadLatestBackup(false, function (b) {
+    const d = byId('backup-desc');
+    if (d) d.textContent = b ? fmtBackupMeta(b) : '暂无备份';
+  });
   renderDreamers();
   renderAbout();
   renderDreamSliders();
@@ -496,7 +562,7 @@ function renderCategoryToggles() {
     main.innerHTML = esc(k) + '<span class="row-desc">' + (on ? '开' : '关') + '</span>';
     main.addEventListener('click', function () {
       cats[k] = !cats[k];
-      chain = buildEngine();
+      scheduleRebuild(0);
       saveState();
       renderCategoryToggles();
     });
@@ -508,7 +574,7 @@ function renderCategoryToggles() {
       e.stopPropagation();
       if (cats[k]) return;
       cats[k] = true;
-      chain = buildEngine();
+      scheduleRebuild(0);
       saveState();
       renderCategoryToggles();
       toast(k + ' 已恢复默认');
@@ -578,7 +644,7 @@ function bindResetButtons() {
         toast('氛围音量已恢复默认');
       } else if (key && key in DREAM_DEFAULTS) {
         state.settings.dream[key] = DREAM_DEFAULTS[key];
-        chain = buildEngine();
+        scheduleRebuild(0);
         renderDreamSliders();
         saveState();
         toast('已恢复默认');
@@ -616,7 +682,7 @@ function bindDreamSliders() {
       state.settings.dream[key] = v;
       const valEl = byId(id.replace('slider-', 'val-'));
       if (valEl) valEl.textContent = dreamFmt(key, v);
-      chain = buildEngine(); // 片段长短 / 个人权重变了要重新拆语料
+      if (key === 'fragment' || key === 'personal' || key === 'strangeness') scheduleRebuild();
       saveState();
     });
   });
@@ -656,7 +722,7 @@ const DREAM_INFO = {
   },
   personal: {
     title: '自己的话浓度',
-    desc: '你自己喂的话，进语料池时重复多少遍。越高，梦里越常出现你的话。',
+    desc: '你自己喂的话，进语料池时重复多少遍。越高，梦里越常出现你的话；带话入睡的那句只作开头出现一次，不会被这个倍率放大。',
     example: '2 倍 = 你的话重复两遍混进去，出现机会翻倍。'
   },
   reuse: {
@@ -696,8 +762,8 @@ const DREAM_INFO = {
   },
   strangeness: {
     title: '陌生度',
-    desc: '过滤「重复啰嗦」碎片的强度。越高梦越干净精炼；越低越保留原生态的口癖与重复，更碎更陌生。',
-    example: '40% ≈ 现在的默认；60% 基本滤掉重复字串。'
+    desc: '越低越干净精炼，越像整理过的句子；越高越保留原生态的口癖、重复和半句话，更像从没人念过的碎片。',
+    example: '40% 是默认；30% 更工整，70% 更碎、更陌生。'
   },
   hlLines: {
     title: '高亮行数',
@@ -790,6 +856,86 @@ byId('btn-clear-log').addEventListener('click', function () {
     toast('梦史已清空');
   });
 });
+function restoreBackupData(obj) {
+  if (!obj || !Array.isArray(obj.dreamers) || obj.dreamers.length === 0) throw new Error('bad backup');
+  const mig = migrateDreamers(obj.dreamers, obj.currentId);
+  const saved = obj.settings || {};
+  const dream = Object.assign({}, DREAM_DEFAULTS, saved.dream || {});
+  dream.categories = Object.assign({}, DREAM_DEFAULTS.categories, (saved.dream || {}).categories || {});
+  state = {
+    dreamers: mig.dreamers,
+    currentId: mig.currentId,
+    settings: { sound: saved.sound !== false, ambient: (typeof saved.ambient === 'number') ? saved.ambient : 50, dream: dream }
+  };
+  chain = buildEngine();
+  saveState();
+}
+
+function applyBackupContent(content) {
+  let obj = null;
+  try {
+    obj = (typeof content === 'string') ? JSON.parse(content) : content;
+  } catch (e) { throw new Error('parse'); }
+  if (!obj || !obj.state) throw new Error('format');
+  restoreBackupData(obj.state);
+  renderDreamers();
+  renderDreamSliders();
+  renderCategoryToggles();
+  renderAmbient();
+  renderHistory();
+  updateCounts();
+  renderAbout();
+  byId('sound-desc').textContent = state.settings.sound ? '开' : '关';
+}
+
+function loadLatestBackup(forDisplay, cb) {
+  if (NativeBridge.ok) {
+    NativeBridge.call('backupList', [], function (r) {
+      if (!r || !r.ok || !r.backups || !r.backups.length) { cb(null, null); return; }
+      const b = r.backups[0];
+      NativeBridge.call('backupRestore', [b.name], function (rr) {
+        if (!rr || !rr.ok) { cb(null, null); return; }
+        cb(b, rr.content);
+      });
+    });
+    return;
+  }
+  let backups = [];
+  try { backups = JSON.parse(localStorage.getItem('meng_backups') || '[]'); } catch (e) { backups = []; }
+  if (!backups.length) { cb(null, null); return; }
+  cb(backups[0], backups[0].data);
+}
+
+function fmtBackupMeta(b) {
+  if (!b) return '';
+  const t = b.date || Date.now();
+  return fmtTime(t) + ' · ' + Math.round((b.size || 0) / 1024) + ' KB';
+}
+
+byId('btn-restore-backup').addEventListener('click', function () {
+  loadLatestBackup(true, function (b, content) {
+    if (!b) { toast('还没有备份'); return; }
+    byId('backup-info').textContent = '备份时间 · ' + fmtBackupMeta(b) + ' · 当前做梦人 ' + cur().name;
+    backupContent = content;
+    openSheet('sheet-backup');
+  });
+});
+byId('btn-backup-ok').addEventListener('click', function () {
+  if (!backupContent) { closeSheets(); toast('备份内容已失效，请重试'); return; }
+  try {
+    applyBackupContent(backupContent);
+    closeSheets();
+    toast('已恢复备份');
+  } catch (e) {
+    closeSheets();
+    toast('备份格式异常，无法恢复');
+  }
+});
+byId('btn-backup-cancel').addEventListener('click', function () {
+  backupContent = null;
+  closeSheets();
+});
+
 byId('btn-clear-personal').addEventListener('click', function () {
   confirmSheet('清空个人语料', '它会忘记你喂过的一切，只剩基础语料。', function () {
     cur().personal = '';
@@ -1020,11 +1166,9 @@ if (veil) {
   veil.addEventListener('click', function () {
     veil.classList.add('hidden');
     ensureSound();
-    setTimeout(startDream, 500);
   });
 } else {
   ensureSound();
-  setTimeout(startDream, 350);
 }
 // 打包后（原生桥可用）静默检查一次更新
 if (NativeBridge.ok) setTimeout(function () { checkForUpdate(false); }, 1600);

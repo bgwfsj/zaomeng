@@ -98,6 +98,7 @@ textarea:focus,input[type=text]:focus{border-color:var(--gold);}
 .row{display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; background:none; border:none;
   border-bottom:1px solid var(--line-soft); padding:15px 2px; font-size:14px; color:var(--ink); cursor:pointer; text-align:left; font-family:var(--font);}
 .row .row-desc{font-size:11px; color:var(--weak); white-space:nowrap;}
+@media (max-width:420px){ .row .row-desc{font-size:10px; white-space:normal; text-align:right;}}
 .row.danger{color:var(--danger);}
 .list{margin-bottom:8px;}
 .dreamer-item{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:13px 2px; border-bottom:1px solid var(--line-soft); cursor:pointer;}
